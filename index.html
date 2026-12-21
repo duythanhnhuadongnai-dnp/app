@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v19b';
+window.APP_VER = 'v21';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -79,6 +79,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   .seg button{width:auto;margin:0;padding:7px 18px;font-size:14px;background:none;color:var(--txt);border-radius:6px}
   .seg button.on{background:var(--blue);color:#fff}
   #dbPaneSO{max-width:1100px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .soGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
   .soCard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
   .soCard span{font-size:12px;color:var(--muted)} .soCard b{display:block;font-size:22px;color:var(--blue);margin:2px 0}
@@ -231,6 +232,21 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     <div class="hint" id="ganDayHint">NVKD sửa/xóa được đơn mình nhập trong ngày nhập, khi NPP chưa xác nhận. Qua ngày: liên hệ Sale Admin.</div>
     <table><thead><tr><th>Ngày</th><th>NPP / Khách</th><th class="num">Giá trị</th><th>XN</th><th></th></tr></thead>
     <tbody id="tGanDay"><tr><td colspan="5" class="hint">Chưa có đơn</td></tr></tbody></table>
+  </div>
+
+  <!-- XUẤT EXCEL DATA SELL OUT (chỉ Sale Admin) -->
+  <div class="card hidden" id="xuatCard">
+    <div class="top"><b>Xuất data Sell Out ra Excel</b><span class="hint">Chỉ Sale Admin</span></div>
+    <div class="row2">
+      <div><label>Từ ngày</label><input type="date" id="xTu"></div>
+      <div><label>Đến ngày</label><input type="date" id="xDen"></div>
+    </div>
+    <div class="row2">
+      <div><label>NVKD</label><select id="xNv"><option value="">Tất cả</option></select></div>
+      <div><label>NPP</label><select id="xNpp"><option value="">Tất cả</option></select></div>
+    </div>
+    <button id="btnXuat" onclick="xuatExcel()">Tải file Excel</button>
+    <div class="msg" id="xMsg"></div>
   </div>
   </div>
 
@@ -877,10 +893,47 @@ function lamMoiForm(){
   $('fC2').value=''; $('fQuan').value=''; $('fGt').value=''; $('gtHint').textContent=''; kiemTraC2();
   $('fSdt').value=''; $('fCT').value=''; ['fNtTen','fNtLoai','fNtQuan','fNtTinh','fMst','fDauMoi','fChucVu','fDiaChiNT'].forEach(id=>$(id).value=''); kiemTraNT();
 }
+/* ---------- Xuất Excel data Sell Out (ADMIN) ---------- */
+function chuanBiXuat(){
+  const d=new Date(), p=n=>String(n).padStart(2,'0'), hn=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+  if(!$('xTu').value) $('xTu').value=hn.slice(0,8)+'01';
+  if(!$('xDen').value) $('xDen').value=hn;
+  const nv=$('xNv').value, np=$('xNpp').value;
+  $('xNv').innerHTML='<option value="">Tất cả</option>'+[...new Set(S.npps.map(n=>n.nvkd).filter(String))].sort().map(n=>`<option>${n}</option>`).join('');
+  $('xNpp').innerHTML='<option value="">Tất cả</option>'+[...new Set(S.npps.map(n=>n.npp))].sort().map(n=>`<option>${n}</option>`).join('');
+  $('xNv').value=nv; $('xNpp').value=np;
+}
+function napXLSX(){
+  if(window.XLSX) return Promise.resolve();
+  return new Promise((ok,fail)=>{ const sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload=()=>ok(); sc.onerror=()=>fail(new Error('Không tải được bộ tạo file Excel – kiểm tra mạng rồi thử lại.'));
+    document.head.appendChild(sc); });
+}
+async function xuatExcel(){
+  const tu=$('xTu').value, den=$('xDen').value;
+  if(!tu||!den) return msg('xMsg','err','Chọn đủ Từ ngày và Đến ngày.');
+  if(tu>den) return msg('xMsg','err','Từ ngày phải trước hoặc bằng Đến ngày.');
+  const b=$('btnXuat'); b.disabled=true; msg('xMsg','ok','Đang lấy dữ liệu...');
+  try{
+    const [d]=await Promise.all([call('xuatSellOut',S.user.ten,S.pin,tu,den,$('xNv').value,$('xNpp').value), napXLSX()]);
+    if(!d.rows.length){ msg('xMsg','err','Không có đơn nào trong khoảng đã chọn.'); return; }
+    const rows=d.rows.map(r=>r.map((v,i)=>d.ngayCot.includes(i)&&v?new Date(v+'T00:00:00'):v));
+    const ws=XLSX.utils.aoa_to_sheet([d.header,...rows],{cellDates:true,dateNF:'dd/mm/yyyy'});
+    ws['!cols']=d.header.map((h,i)=>({wch:Math.min(40,Math.max(10,String(h).length+2,...rows.slice(0,200).map(r=>String(r[i]??'').length)))}));
+    ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:d.header.length-1}})};
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Sell Out');
+    const dd=s=>s.split('-').reverse().join('.');
+    XLSX.writeFile(wb,`SellOut_${dd(tu)}-${dd(den)}.xlsx`);
+    msg('xMsg','ok',`Đã xuất ${rows.length} đơn · tổng giá trị ${fmt(d.tong)} đ.`);
+  }catch(e){ msg('xMsg','err',e.message||e); }
+  finally{ b.disabled=false; }
+}
 function veGanDay(ds){
   S.ganDay=ds||[];
   const ad=S.user&&S.user.vaiTro==='ADMIN';
   $('ganDayTitle').textContent=ad?'30 đơn mới nhất (mọi người nhập)':'10 đơn bạn nhập gần nhất';
+  $('xuatCard').classList.toggle('hidden',!ad); if(ad) chuanBiXuat();
   $('ganDayHint').textContent=ad?'Sale Admin sửa/xóa được mọi đơn NPP chưa xác nhận.':'NVKD sửa/xóa được đơn mình nhập trong ngày nhập, khi NPP chưa xác nhận. Qua ngày: liên hệ Sale Admin.';
   $('tGanDay').innerHTML = S.ganDay.length ? S.ganDay.map(d=>`<tr><td>${d.ngay}${ad?`<br><span class="hint">${d.nguoiNhap}</span>`:''}</td><td>${d.npp}<br><span class="hint">${d.c2} · ${d.moiCu}${d.maDA?' · '+d.maDA:''}</span></td><td class="num">${fmt(d.giaTri)}</td><td>${d.xacNhan==='YES'?'✔':'—'}</td><td>${d.suaDuoc?`<button class="link" onclick="moSua('${d.key}')">Sửa</button>`:`<span class="hint" title="${(d.lyDoKhoa||'').replace(/"/g,'')}">🔒</span>`}</td></tr>`).join('')
     : '<tr><td colspan="5" class="hint">Chưa có đơn</td></tr>';
@@ -1133,6 +1186,7 @@ const DEMO_API = {
     tk:{'0987654321':{don:3,dt:450e6,cuoi:'2026-12-18',da:2,daMo:1}} }),
   luuNhaThau: p => ({status:'OK',moi:!p.sdtCu,nt:{sdt:p.sdt,ten:p.tenNT,loai:p.phanLoai,tinh:p.tinh,quan:p.quan,nvkd:'DUY THANH',mst:p.mst,diaChi:p.diaChi,dauMoi:p.dauMoi,chucVu:p.chucVu},daChuyen:0}),
   luuDuAn: p => ({status:'OK',ma:p.ma||'DA261220-130000',moi:!p.ma,ntMoi:null}),
+  xuatSellOut: () => ({header:['NGAY','NVKD','NPP','GIA TRI'], ngayCot:[0], rows:[['2026-12-01','DUY THANH','NPP A',12500000]], tong:12500000}),
   getTonKho: (t,p,k) => ({nhom:k, ngay:'17/12/2026', capNhat:'19/12/2026 14:30', rows: k==='PK'?[['PPR','TP-EP-PR-EB90xD20','Co 90 độ PPR D20 PN25','TP-EP-PR-0023','TP-EP-PR-EB90xD20','Cái',23092,0,498.8],['uPVC','TP-PV-CO-D60','Co 90 độ uPVC D60 PN12','TP-PV-0101','TP-PV-CO-D60','Cái',0,0,0]]:[['HDPE','D110x6.6x6m','Ống nhựa HDPE D110mm x 6.6mm PN10','TO-PE-IS-0101','TO-PE-IS-D110x6.6x6m','Ống',320,1920,4108.8],['HDPE','D20x2.0x100m','Ống nhựa HDPE D20mm x 2.0mm x 100m','TO-PE-IS-0043','TO-PE-IS-D20x2.0x100m','Cuộn',500,500,55]]}),
   getSellOut: () => ({ homNay:'2026-12-19', npp:[['DUC MINH(MIHU)','DUC THINH','MIEN DONG','DONG NAI'],['HUNG THINH','DUY THANH','TAY NGUYEN','DAKNONG'],['QUOC TAI','VINH PHUC','MIEN TAY','TIEN GIANG']],
     c2:[['DUC MINH(MIHU)','Nam Thảo','Biên Hòa','MIEN DONG'],['DUC MINH(MIHU)','Bốn Lâm','Xuân Lộc','MIEN DONG'],['DUC MINH(MIHU)','Hưng Phát','Long Khánh','MIEN DONG'],['HUNG THINH','Lực Hậu','Tuy Đức','TAY NGUYEN'],['HUNG THINH','Minh Phát','Gia Nghĩa','TAY NGUYEN'],['QUOC TAI','Thanh Bình','Cai Lậy','MIEN TAY']],
