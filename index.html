@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v21';
+window.APP_VER = 'v22';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -989,14 +989,14 @@ function moTab(t){
   if(t==='NT' && !S.nb) taiNB();
   document.body.classList.toggle('wide',t==='DB');
   if(t==='DT' && !S.dt) taiDT(false);
-  if(t==='DB' && !S.db) taiDB();
+  if(t==='DB'){ if(!S.db) taiDB(); else kiemTraLamMoi(); }
 }
 async function taiDB(){
   hideMsg('dbMsg'); $('dbInfo').textContent='Đang tải dashboard...';
   try{
     const html=await call('getDashboard',S.user.ten,S.pin);
-    $('dbFrame').srcdoc=html; S.db=true;
-    $('dbInfo').textContent='Dashboard bán hàng kênh NPP · dữ liệu tự cập nhật từ Sổ chi tiết bán hàng';
+    $('dbFrame').srcdoc=html; S.db=true; S.dbLuc=Date.now();
+    $('dbInfo').textContent=`Dashboard bán hàng kênh NPP · tự cập nhật khi Sổ chi tiết bán hàng có số mới · tải lúc ${gioPhut(S.dbLuc)}`;
   }catch(e){ msg('dbMsg','err',e.message||e); $('dbInfo').textContent=''; }
 }
 const ty = v => (v/1e9).toLocaleString('vi-VN',{minimumFractionDigits:3,maximumFractionDigits:3});
@@ -1069,23 +1069,37 @@ function timTK(){
 /* ---------- Dashboard: Sell In | Sell Out ---------- */
 function moDB(k){
   ['SI','SO'].forEach(x=>{ $('db'+x).classList.toggle('on',x===k); $('dbPane'+x).classList.toggle('hidden',x!==k); });
-  if(k==='SO' && !S.so) taiSO();
+  if(k==='SO' && (!S.so || cu(S.soLuc,SO_PHUT))) taiSO(!!S.so);
+  if(k==='SI' && S.db && cu(S.dbLuc,DB_PHUT)) taiDB();
 }
+/* ---------- Tự làm mới Dashboard khi đang mở ---------- */
+const SO_PHUT=5, DB_PHUT=15;                       // Sell Out: 5 phút · Sell In: 15 phút (khớp lịch quét máy chủ)
+const cu=(luc,phut)=>!luc || Date.now()-luc > phut*60000;
+const gioPhut=t=>new Date(t).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+function kiemTraLamMoi(){
+  if(!S.user || document.visibilityState!=='visible' || $('tabDB').classList.contains('hidden')) return;
+  if(!$('dbPaneSO').classList.contains('hidden') && S.so && cu(S.soLuc,SO_PHUT)) taiSO(true);
+  if(!$('dbPaneSI').classList.contains('hidden') && S.db && cu(S.dbLuc,DB_PHUT)) taiDB();
+}
+setInterval(kiemTraLamMoi, 60000);
+document.addEventListener('visibilitychange', kiemTraLamMoi);
 const ty3 = v => (v/1e9).toLocaleString('vi-VN',{minimumFractionDigits:3,maximumFractionDigits:3});
 const pc = v => v==null||!isFinite(v) ? '—' : (v*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%';
 const thangTruoc = m => { let [y,t]=m.split('-').map(Number); t--; if(!t){t=12;y--;} return y+'-'+String(t).padStart(2,'0'); };
 const tenThang = m => m.split('-').reverse().join('/');
 const k2 = o => norm(o[2])+'|'+norm(o[6]);
-async function taiSO(){
-  hideMsg('soMsg'); $('soInfo').textContent='Đang tải dữ liệu Sell Out...';
+async function taiSO(imLang){
+  if(S.soDangTai) return; S.soDangTai=true;
+  if(!imLang){ hideMsg('soMsg'); $('soInfo').textContent='Đang tải dữ liệu Sell Out...'; }
   try{
-    const d=await call('getSellOut',S.user.ten,S.pin); S.so=d;
+    const d=await call('getSellOut',S.user.ten,S.pin); S.so=d; S.soLuc=Date.now();
     const ms=[...new Set(d.don.map(o=>o[0].slice(0,7)).concat([d.homNay.slice(0,7)]))].sort().reverse();
     const cur=$('soThang').value;
     $('soThang').innerHTML=ms.map(m=>`<option value="${m}">Tháng ${tenThang(m)}</option>`).join('');
     if(cur && ms.includes(cur)) $('soThang').value=cur;
     veSO();
-  }catch(e){ msg('soMsg','err',e.message||e); $('soInfo').textContent=''; }
+  }catch(e){ if(!imLang){ msg('soMsg','err',e.message||e); $('soInfo').textContent=''; } }
+  finally{ S.soDangTai=false; }
 }
 const laNT = o => o[9]==='NHA THAU/THO';
 const kNT = o => 'nt|'+o[11];
@@ -1100,7 +1114,7 @@ function veSO(){
   const m=$('soThang').value, pm=thangTruoc(m);
   const dsM=d.don.filter(o=>o[0].startsWith(m)), dsP=d.don.filter(o=>o[0].startsWith(pm));
   const A=tongHop(dsM), B=tongHop(dsP);
-  $('soInfo').textContent=`Tính trên tất cả đơn đã nhập · ${d.don.length} đơn trong hệ thống · Doanh thu đơn vị tỷ đồng`;
+  $('soInfo').textContent=`Tính trên tất cả đơn đã nhập · ${d.don.length} đơn trong hệ thống · Doanh thu đơn vị tỷ đồng · cập nhật lúc ${gioPhut(S.soLuc||Date.now())}, tự làm mới mỗi ${SO_PHUT} phút`;
   const delta=(a,b)=> b? `<span class="${a>=b?'up':'down'}">${a>=b?'▲':'▼'} ${pc(Math.abs(a/b-1))}</span> so T${tenThang(pm)}` : `T${tenThang(pm)}: chưa có`;
   const the=(lb,v,a,b)=>`<div class="soCard"><span>${lb}</span><b>${v}</b><span>${delta(a,b)}</span></div>`;
   // Trend 12 tháng
