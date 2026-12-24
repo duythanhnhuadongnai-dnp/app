@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v23';
+window.APP_VER = 'v25';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -80,6 +80,15 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   .seg button.on{background:var(--blue);color:#fff}
   #dbPaneSO{max-width:1100px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .ntTag.gd{background:#dff0e6;color:#1d6b3a} .ntTag.rot{background:#fde2e2;color:#b42318}
+  .plBtnS{width:auto;margin:0;padding:8px 14px;font-size:14px}
+  .plBar{display:grid;grid-template-columns:150px 1fr 34px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+  .plBar div{background:#eef2f7;border-radius:5px;height:14px;overflow:hidden} .plBar i{display:block;height:100%;background:var(--blue);border-radius:5px}
+  .plBar b{text-align:right}
+  .plNK{border-top:1px dashed var(--line);padding:7px 0;font-size:13px}
+  .plLS:empty{display:none} .plLS{margin-top:8px}
+  .gpsBox{background:#f3f7fc;border:1px solid #d6e2f2;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px}
+  .gpsBox .link{width:auto;margin:0 0 0 6px;padding:0}
   .xnWrap{max-height:420px;overflow:auto;margin:8px 0;border:1px solid #e3e8ef;border-radius:8px}
   .xnWrap input[type=checkbox]{width:18px;height:18px;margin:0}
   .xnWrap td{vertical-align:top} .xnWrap .r{text-align:right;white-space:nowrap}
@@ -160,6 +169,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     <button id="tbTK" onclick="moTab('TK')">Tồn kho</button>
     <button id="tbDA" onclick="moTab('DA')">Dự án<span class="dem" id="daDem"></span></button>
     <button id="tbNT" onclick="moTab('NT')">Thầu/Thợ</button>
+    <button id="tbPL" onclick="moTab('PL')">Pipeline<span class="dem" id="plDemViec"></span></button>
   </div>
   <div id="tabNhap">
   <div class="daBan hidden" id="daBanNhap" onclick="moTab('DA')"></div>
@@ -403,6 +413,95 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     <div id="nbList"></div>
   </div>
 
+  <!-- TAB SALE PIPELINE (mọi vai trò) -->
+  <div id="tabPL" class="hidden">
+    <div class="segRow">
+      <div class="seg"><button id="plSVIEC" class="on" onclick="plSeg('VIEC')">Việc của tôi</button><button id="plSKH" onclick="plSeg('KH')">Khách hàng</button><button id="plSTQ" class="hidden" onclick="plSeg('TQ')">Tổng quan<span class="dem" id="plDemRot"></span></button></div>
+      <button class="sec plBtnS" onclick="plMoKhach()">+ Thêm khách</button>
+      <button class="link" onclick="taiPL()">Tải lại</button>
+    </div>
+    <div class="msg" id="plMsg"></div>
+
+    <!-- Form hồ sơ khách -->
+    <div class="card hidden" id="plFormKH">
+      <div class="top"><b id="pkTitle">Thêm khách vào pipeline</b><button class="link" onclick="plDong('plFormKH')">Đóng</button></div>
+      <div class="row">
+        <div><label>Loại khách *</label><select id="pkLoai" onchange="plLoaiDoi()"><option value="NPP">NPP</option><option value="C2">C2 / Đại lý</option></select></div>
+        <div><label>SĐT liên hệ *</label><input id="pkSdt" type="tel" inputmode="numeric" placeholder="10 số"></div>
+      </div>
+      <label>Tên khách *</label><input id="pkTen" placeholder="Tên cửa hàng / công ty">
+      <label>Người liên hệ</label><input id="pkLh" placeholder="Tên, chức vụ">
+      <div class="row">
+        <div><label>Tỉnh *</label><select id="pkTinh"></select></div>
+        <div><label>Huyện / TX</label><input id="pkHuyen"></div>
+      </div>
+      <div id="pkNvBox"><label>NVKD phụ trách *</label><select id="pkNv"></select></div>
+      <div id="pkC2Box" class="hidden"><label>Mua qua NPP</label><select id="pkNppLk"></select></div>
+      <div id="pkNppBox">
+        <div class="grpT" style="margin-top:14px">Tiêu chí NPP tiềm năng</div>
+        <label>Đang phân phối nhãn ống nhựa nào</label><input id="pkNhan" placeholder="VD: Bình Minh, Tiền Phong (để trống nếu chưa có)">
+        <div class="row">
+          <div><label>Số cửa hàng / đại lý</label><input id="pkSoCH" type="number" inputmode="numeric" min="0"></div>
+          <div><label>&nbsp;</label><div class="chk"><label><input type="checkbox" id="pkKho">Có kho</label><label><input type="checkbox" id="pkXe">Có xe giao</label></div></div>
+        </div>
+      </div>
+      <label>Đối thủ đang bán tại khách</label>
+      <div class="chk" id="pkDoiThu"></div>
+      <input id="pkDoiThuKhac" placeholder="Nhãn khác (nếu có)" style="margin-top:6px">
+      <label>Doanh thu tiềm năng (tỷ đồng / tháng)</label><input id="pkDtTN" type="number" inputmode="decimal" step="0.01" min="0" placeholder="VD: 0,5">
+      <div id="pkHTBox" class="hidden"><label>Gắn với NPP trong hệ thống (để tự nhận đơn Sell In)</label><select id="pkNppHT"></select></div>
+      <label>Ghi chú</label><textarea id="pkGhiChu"></textarea>
+      <button id="btnPkLuu" onclick="plLuuKhach()">Lưu</button>
+      <div class="msg" id="pkMsg"></div>
+    </div>
+
+    <!-- Form cập nhật sau khi gặp -->
+    <div class="card hidden" id="plFormGap">
+      <div class="top"><b id="pgTitle">Cập nhật gặp khách</b><button class="link" onclick="plDong('plFormGap')">Đóng</button></div>
+      <div class="hint" id="pgSub"></div>
+      <div class="row">
+        <div><label>Ngày gặp *</label><input id="pgNgay" type="date"></div>
+        <div><label>Hình thức *</label><select id="pgHT" onchange="plHTDoi()"><option value="GAP">Gặp trực tiếp</option><option value="DIEN THOAI">Điện thoại</option><option value="ZALO">Zalo</option></select></div>
+      </div>
+      <div id="pgGpsBox" class="gpsBox"><span id="pgGps">Chưa lấy vị trí</span> <button class="link" onclick="plLayGPS()">Lấy lại vị trí</button></div>
+      <label>Kết quả buổi gặp *</label><textarea id="pgKQ" placeholder="Khách phản hồi gì, đã thống nhất được gì"></textarea>
+      <label>Khó khăn / vướng mắc</label><div class="chk" id="pgKK"></div>
+      <label>Giai đoạn sau buổi gặp *</label><select id="pgGD" onchange="plGDDoi()"></select>
+      <div id="pgRotBox" class="hidden"><label>Lý do rớt *</label><textarea id="pgLyDo" placeholder="Sale Admin sẽ xem và duyệt"></textarea></div>
+      <div id="pgBuocBox">
+        <div class="grpT" style="margin-top:14px">Bước tiếp theo (rõ người – rõ việc – rõ thời gian)</div>
+        <label>Việc cần làm *</label><input id="pgBuoc" placeholder="VD: Gửi chính sách CK, hẹn gặp chủ DN">
+        <div class="row">
+          <div><label>Người làm *</label><select id="pgNguoi"></select></div>
+          <div><label>Hạn *</label><input id="pgHan" type="date"></div>
+        </div>
+      </div>
+      <button id="btnPgLuu" onclick="plLuuGap()">Lưu cập nhật</button>
+      <div class="msg" id="pgMsg"></div>
+    </div>
+
+    <div id="plPaneVIEC"></div>
+    <div id="plPaneKH" class="hidden">
+      <div class="card">
+        <div class="row">
+          <div><label>Loại</label><select id="plfLoai" onchange="plLocGD();veKhPL()"><option value="">Tất cả</option><option value="NPP">NPP</option><option value="C2">C2</option></select></div>
+          <div><label>Giai đoạn</label><select id="plfGD" onchange="veKhPL()"></select></div>
+        </div>
+        <div class="row">
+          <div><label>Tỉnh</label><select id="plfTinh" onchange="veKhPL()"></select></div>
+          <div id="plfNvBox"><label>NVKD</label><select id="plfNv" onchange="veKhPL()"></select></div>
+        </div>
+        <div class="row">
+          <div><label>Trạng thái</label><select id="plfTT" onchange="veKhPL()"><option value="DANG">Đang theo đuổi</option><option value="CHO DUYET ROT">Chờ duyệt rớt</option><option value="ROT">Đã rớt</option><option value="">Tất cả</option></select></div>
+          <div><label>Tìm</label><input id="plfQ" type="search" placeholder="Tên, SĐT, huyện..." oninput="veKhPL()"></div>
+        </div>
+        <div class="hint" id="plfInfo"></div>
+      </div>
+      <div id="plKhList"></div>
+    </div>
+    <div id="plPaneTQ" class="hidden"></div>
+  </div>
+
   <!-- TAB TRA CỨU TỒN KHO (mọi vai trò) -->
   <div id="tabTK" class="hidden">
     <div class="card">
@@ -512,12 +611,12 @@ async function vaoForm(ten, tok){
     $('fNvkd').innerHTML = (d.user.vaiTro!=='NVKD'?'<option value="">Tất cả</option>':'') + d.nvkdList.map(n=>`<option>${n}</option>`).join('');
     $('fNvkd').disabled = d.user.vaiTro==='NVKD';
     veDsNT(); locNPP(); chonLoai('C2'); veGanDay(d.ganDay);
-    const THU_TU={BLD:['DB','DA','NT','DT','TK'], ADMIN:['DB','DA','NT','TK','DT','Nhap'], NVKD:['Nhap','DA','NT','TK','DT']};
+    const THU_TU={BLD:['DB','PL','DA','NT','DT','TK'], ADMIN:['DB','PL','DA','NT','TK','DT','Nhap'], NVKD:['Nhap','PL','DA','NT','TK','DT']};
     const tt=THU_TU[d.user.vaiTro]||THU_TU.NVKD, bar=document.querySelector('.tabs');
-    ['Nhap','DT','DB','TK','DA','NT'].forEach(x=>$('tb'+x).classList.toggle('hidden',!tt.includes(x)));
+    ['Nhap','DT','DB','TK','DA','NT','PL'].forEach(x=>$('tb'+x).classList.toggle('hidden',!tt.includes(x)));
     tt.forEach(x=>bar.appendChild($('tb'+x)));
     moTab(tt[0]);
-    taiDA();
+    taiDA(); if(!S.pl) taiPL();
   }catch(e){
     xoaPhien(); $('pForm').classList.add('hidden'); $('pLogin').classList.remove('hidden');
     msg('lMsg','err', String(e.message||e).replace('PHIEN_HET_HAN: ',''));
@@ -536,7 +635,7 @@ function veTrangDangNhap(thongBao, kieu){
   $('pLogin').classList.remove('hidden');
   $('who').textContent='Hệ thống bán hàng'; $('lPin').value=''; $('mk1').value=''; $('mk2').value='';
   ['suaBan','boxSua'].forEach(id=>$(id).classList.add('hidden'));
-  $('tGanDay').innerHTML=''; $('daList').innerHTML=''; $('nbList').innerHTML=''; $('daDem').textContent=''; $('daBanNhap').classList.add('hidden');
+  $('tGanDay').innerHTML=''; $('daList').innerHTML=''; $('nbList').innerHTML=''; ['plPaneVIEC','plKhList','plPaneTQ'].forEach(i=>$(i).innerHTML=''); ['plFormKH','plFormGap'].forEach(i=>$(i).classList.add('hidden')); $('plDemViec').textContent=''; $('daDem').textContent=''; $('daBanNhap').classList.add('hidden');
   if(ten) $('lTen').value=ten;
   if(thongBao) msg('lMsg',kieu||'err',thongBao); else hideMsg('lMsg');
   window.scrollTo(0,0); $('lPin').focus();
@@ -946,6 +1045,257 @@ async function xuatExcel(){
   }catch(e){ msg('xMsg','err',e.message||e); }
   finally{ b.disabled=false; }
 }
+/* ================= SALE PIPELINE ================= */
+const PLGD={NPP:['TIEM NANG','DA GAP','DAM PHAN','THOA THUAN','DON DAU','HOAT DONG'],C2:['TIEM NANG','DA GAP','DON DAU','MUA DEU']};
+const PLTEN={NPP:{'TIEM NANG':'Tiềm năng','DA GAP':'Đã gặp lần đầu','DAM PHAN':'Đàm phán chính sách','THOA THUAN':'Thỏa thuận sơ bộ','DON DAU':'Ký HĐ / đơn đầu','HOAT DONG':'Đang hoạt động'},
+  C2:{'TIEM NANG':'Tiềm năng','DA GAP':'Đã gặp','DON DAU':'Đơn đầu','MUA DEU':'Mua đều'}};
+const PL_DOITHU=['Bình Minh','Tiền Phong','Hoa Sen','Đệ Nhất','Đạt Hòa'];
+const PL_KK=['Giá','Chiết khấu','Công nợ','Mẫu mã / quy cách','Đang ràng buộc nhãn khác','Chưa đủ vốn','Giao hàng','Khác'];
+const PL_HT={GAP:'Gặp trực tiếp','DIEN THOAI':'Điện thoại',ZALO:'Zalo'};
+const PL_TRE={NPP:14,C2:30}, PL_DUNG=45;           // cảnh báo: không cập nhật quá 14 ngày (NPP) / 30 ngày (C2); đứng 1 giai đoạn quá 45 ngày
+const plDd=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+const plNgayLech=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
+const plCong=(s,n)=>{ const d=new Date(Date.parse(s)+n*864e5); return d.toISOString().slice(0,10); };
+const plGdTen=k=>k.tt==='ROT'?'Đã rớt':(PLTEN[k.loai]||{})[k.gd]||k.gd;
+const plGdSo=k=>{ const a=PLGD[k.loai]||[]; return (a.indexOf(k.gd)+1)+'/'+a.length; };
+const plTinhKV=t=>{ const x=(S.pl.tinhs||[]).find(o=>o.tinh===t); return x&&x.kv||''; };
+
+async function taiPL(){
+  hideMsg('plMsg');
+  try{ S.pl=await call('getPipeline',S.user.ten,S.pin); plDungDS(); veViecPL(); plLocBoLoc(); veKhPL(); if(S.user.vaiTro!=='NVKD') veTQPL(); plDem(); }
+  catch(e){ msg('plMsg','err',e.message||e); }
+}
+function plDungDS(){ S.plMap={}; S.pl.ds.forEach(k=>S.plMap[k.ma]=k); }
+function plDem(){
+  const hn=S.pl.homNay, toi=norm(S.user.ten);
+  const n=S.pl.ds.filter(k=>k.tt==='DANG'&&k.han&&k.han<=hn&&(norm(k.nguoiLam)===toi||(!k.nguoiLam&&norm(k.nvkd)===toi))).length;
+  $('plDemViec').textContent=n||''; $('plDemRot').textContent=S.user.vaiTro==='ADMIN'?(S.pl.ds.filter(k=>k.tt==='CHO DUYET ROT').length||''):'';
+}
+function plSeg(k){ ['VIEC','KH','TQ'].forEach(x=>{ $('plS'+x).classList.toggle('on',x===k); $('plPane'+x).classList.toggle('hidden',x!==k); }); }
+function plDong(id){ $(id).classList.add('hidden'); }
+
+/* ---------- Việc của tôi ---------- */
+function plThe(k,opt){
+  opt=opt||{}; const hn=S.pl.homNay, tre=k.capNhat?plNgayLech(hn,k.capNhat):null, cham=tre!==null&&tre>PL_TRE[k.loai]&&k.tt==='DANG';
+  const qua=k.tt==='DANG'&&k.han&&k.han<hn, gan=k.tt==='DANG'&&k.han&&!qua&&plNgayLech(k.han,hn)<=2;
+  const cls=k.tt==='ROT'?'xong':qua?'qua':(gan||cham)?'gan':'';
+  const sao=k.loai==='NPP'&&k.diem!==''?` · ★ ${k.diem}/4`:'';
+  const dt=k.dtTN?` · tiềm năng ${String(k.dtTN).replace('.',',')} tỷ/th`:'';
+  const tag=k.tt==='CHO DUYET ROT'?'<span class="ntTag rot">Chờ duyệt rớt</span>':`<span class="ntTag gd${k.tt==='ROT'?' rot':''}">${plGdSo(k)} · ${esc(plGdTen(k))}</span>`;
+  const buoc=k.tt==='DANG'?(k.buoc?`<div class="l"><b class="han">${qua?'Quá hạn ':'Hạn '}${plDd(k.han)}</b> · ${esc(k.buoc)} — <i>${esc(k.nguoiLam)}</i></div>`:'<div class="l" style="color:var(--err)">Chưa có bước tiếp theo</div>'):'';
+  const rot=k.lyDo?`<div class="l">Lý do rớt: ${esc(k.lyDo)}</div>`:'';
+  const cn=`<div class="l">${k.capNhat?'Cập nhật '+plDd(k.capNhat)+(tre?` (${tre} ngày trước)`:' (hôm nay)'):''}${cham?' <b style="color:#b25e00">· lâu chưa cập nhật</b>':''}${k.donDau?' · đơn đầu '+plDd(k.donDau):''}</div>`;
+  const nut=k.tt==='CHO DUYET ROT'?(S.user.vaiTro==='ADMIN'?`<div class="act"><button onclick="plDuyetRot('${k.ma}',true)">Duyệt rớt</button><button class="sec" onclick="plDuyetRot('${k.ma}',false)">Không duyệt</button></div>`:'')
+    :`<div class="act">${k.tt==='ROT'&&S.user.vaiTro!=='ADMIN'?'':`<button onclick="plMoGap('${k.ma}')">${k.tt==='ROT'?'Mở lại':'Cập nhật gặp'}</button>`}<button class="sec" onclick="plMoKhach('${k.ma}')">Sửa</button><button class="sec" onclick="plLichSu('${k.ma}',this)">Lịch sử</button></div>`;
+  return `<div class="daItem ${cls}" data-ma="${k.ma}"><b>${esc(k.ten)}</b><span class="ntTag">${k.loai}</span>${tag}
+    <div class="l">${esc(k.tinh)}${k.huyen?' – '+esc(k.huyen):''} · NVKD ${esc(k.nvkd)}${sao}${dt}${k.loai==='C2'&&k.nppLk?' · qua '+esc(k.nppLk):''}</div>
+    <div class="l">${[esc(k.lienHe),k.sdt?`<a href="tel:${k.sdt}">${k.sdt}</a>`:''].filter(Boolean).join(' · ')}</div>${buoc}${rot}${cn}${opt.them||''}${nut}<div class="plLS"></div></div>`;
+}
+function veViecPL(){
+  const hn=S.pl.homNay, toi=norm(S.user.ten), tuan=plCong(hn,7);
+  const cua=S.pl.ds.filter(k=>k.tt==='DANG'&&(norm(k.nguoiLam)===toi||(!k.nguoiLam&&norm(k.nvkd)===toi)));
+  const nhom=[['Quá hạn',k=>k.han&&k.han<hn],['Hôm nay',k=>k.han===hn],['7 ngày tới',k=>k.han>hn&&k.han<=tuan],['Sau đó',k=>k.han>tuan],['Chưa có bước tiếp theo',k=>!k.han]];
+  const sx=(a,b)=>(a.han||'9').localeCompare(b.han||'9')||a.ten.localeCompare(b.ten);
+  let h=nhom.map(([t,f])=>{ const ds=cua.filter(f).sort(sx); return ds.length?`<div class="grpT">${t} (${ds.length})</div>`+ds.map(k=>plThe(k)).join(''):''; }).join('');
+  const lau=S.pl.ds.filter(k=>k.tt==='DANG'&&norm(k.nvkd)===toi&&k.capNhat&&plNgayLech(hn,k.capNhat)>PL_TRE[k.loai]&&!cua.includes(k));
+  if(lau.length) h+=`<div class="grpT">Khách của tôi lâu chưa cập nhật (${lau.length})</div>`+lau.map(k=>plThe(k)).join('');
+  $('plPaneVIEC').innerHTML=h||'<div class="card hint">Không có việc nào. Bấm “+ Thêm khách” để đưa khách mới vào pipeline.</div>';
+}
+
+/* ---------- Danh sách khách ---------- */
+function plOpt(id,arr,tatCa){ const v=$(id).value; $(id).innerHTML=(tatCa?'<option value="">Tất cả</option>':'')+arr.map(x=>Array.isArray(x)?`<option value="${esc(x[0])}">${esc(x[1])}</option>`:`<option>${esc(x)}</option>`).join(''); if([...$(id).options].some(o=>o.value===v)) $(id).value=v; }
+function plLocGD(){ const l=$('plfLoai').value; const ks=l?PLGD[l].map(g=>[g,PLTEN[l][g]]):[...new Set([...PLGD.NPP,...PLGD.C2])].map(g=>[g,PLTEN.NPP[g]||PLTEN.C2[g]]); plOpt('plfGD',ks,true); }
+function plLocBoLoc(){
+  plLocGD();
+  plOpt('plfTinh',[...new Set(S.pl.ds.map(k=>k.tinh))].filter(String).sort(),true);
+  $('plfNvBox').classList.toggle('hidden',S.user.vaiTro==='NVKD');
+  plOpt('plfNv',[...new Set(S.pl.ds.map(k=>k.nvkd))].filter(String).sort(),true);
+  $('plSTQ').classList.toggle('hidden',S.user.vaiTro==='NVKD');
+}
+function veKhPL(){
+  if(!S.pl) return;
+  const l=$('plfLoai').value, g=$('plfGD').value, t=$('plfTinh').value, nv=$('plfNv').value, tt=$('plfTT').value, q=norm($('plfQ').value);
+  const ds=S.pl.ds.filter(k=>(!l||k.loai===l)&&(!g||k.gd===g)&&(!t||k.tinh===t)&&(!nv||k.nvkd===nv)&&(!tt||k.tt===tt)
+    &&(!q||norm([k.ten,k.sdt,k.huyen,k.tinh,k.lienHe,k.nvkd].join(' ')).includes(q)))
+    .sort((a,b)=>(PLGD[b.loai].indexOf(b.gd)/PLGD[b.loai].length)-(PLGD[a.loai].indexOf(a.gd)/PLGD[a.loai].length)||(Number(b.diem)||0)-(Number(a.diem)||0)||a.ten.localeCompare(b.ten));
+  $('plfInfo').textContent=`${ds.length} khách · NPP ${ds.filter(k=>k.loai==='NPP').length} · C2 ${ds.filter(k=>k.loai==='C2').length}`;
+  $('plKhList').innerHTML=ds.slice(0,300).map(k=>plThe(k)).join('')||'<div class="card hint">Không có khách phù hợp.</div>';
+}
+async function plLichSu(ma,btn){
+  const el=btn&&btn.closest('.daItem').querySelector('.plLS'); if(!el) return;
+  if(el.innerHTML){ el.innerHTML=''; return; }
+  el.innerHTML='<div class="hint">Đang tải lịch sử...</div>';
+  try{
+    const ds=(await call('getPipelineNK',S.user.ten,S.pin,ma)).reverse();
+    el.innerHTML=ds.map(n=>`<div class="plNK"><b>${n.ngayGap?plDd(n.ngayGap):n.luc.slice(8,10)+'/'+n.luc.slice(5,7)+'/'+n.luc.slice(0,4)}</b> · ${esc(n.nguoi)}${n.hinhThuc?' · '+(PL_HT[n.hinhThuc]||n.hinhThuc):''}
+      ${n.banDo&&n.banDo.indexOf('http')===0?` · <a href="${n.banDo}" target="_blank">📍 vị trí</a>`:n.banDo==='KHONG CO GPS'?' · <span style="color:var(--err)">không có GPS</span>':''}
+      <div>${esc(n.ketQua)}</div>${n.khoKhan?`<div class="hint">Vướng: ${esc(n.khoKhan)}</div>`:''}
+      ${n.gdMoi&&n.gdMoi!==n.gdCu?`<div class="hint">Giai đoạn: ${esc(n.gdCu)} → ${esc(n.gdMoi)}</div>`:''}
+      ${n.buoc?`<div class="hint">Bước tiếp: ${esc(n.buoc)} — ${esc(n.nguoiLam)} — ${plDd(n.han)}</div>`:''}</div>`).join('')||'<div class="hint">Chưa có lịch sử.</div>';
+  }catch(e){ el.innerHTML=`<div class="msg err" style="display:block">${esc(e.message||e)}</div>`; }
+}
+
+/* ---------- Form hồ sơ khách ---------- */
+function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'); }
+function plMoKhach(ma){
+  if(!S.pl) return;
+  const k=ma?S.plMap[ma]:null; S.pkMa=ma||'';
+  $('pkTitle').textContent=k?'Sửa khách: '+k.ten:'Thêm khách vào pipeline';
+  plOpt('pkTinh',[['','— Chọn tỉnh —'],...S.pl.tinhs.map(t=>t.tinh).sort().map(t=>[t,t])]);
+  const nvs=[...new Set([...(S.nvkdList||[]),...S.pl.ds.map(x=>x.nvkd)])].filter(String).sort();
+  plOpt('pkNv',[['','— Chọn NVKD —'],...nvs.map(n=>[n,n])]);
+  $('pkNvBox').classList.toggle('hidden',S.user.vaiTro==='NVKD');
+  plOpt('pkNppLk',[['','— Chưa rõ —'],...(S.npps||[]).map(n=>[n.npp,n.npp])]);
+  plOpt('pkNppHT',[['','— Chưa gắn —'],...S.pl.npps.map(n=>[n,n])]);
+  $('pkDoiThu').innerHTML=PL_DOITHU.map(d=>`<label><input type="checkbox" value="${d}">${d}</label>`).join('');
+  const dt=(k&&k.doiThu?k.doiThu.split(',').map(s=>s.trim()):[]);
+  [...$('pkDoiThu').querySelectorAll('input')].forEach(c=>c.checked=dt.includes(c.value));
+  $('pkDoiThuKhac').value=dt.filter(d=>!PL_DOITHU.includes(d)).join(', ');
+  $('pkLoai').value=k?k.loai:'NPP'; $('pkTen').value=k?k.ten:''; $('pkSdt').value=k?k.sdt:''; $('pkLh').value=k?k.lienHe:'';
+  $('pkTinh').value=k?k.tinh:''; $('pkHuyen').value=k?k.huyen:''; $('pkNv').value=k?k.nvkd:''; $('pkNppLk').value=k?k.nppLk:''; $('pkNppHT').value=k?k.nppHT:'';
+  $('pkNhan').value=k?k.nhan:''; $('pkSoCH').value=k&&k.soCH?k.soCH:''; $('pkKho').checked=!!(k&&k.kho); $('pkXe').checked=!!(k&&k.xe);
+  $('pkDtTN').value=k&&k.dtTN?k.dtTN:''; $('pkGhiChu').value=k?k.ghiChu:'';
+  plLoaiDoi(); hideMsg('pkMsg'); plDong('plFormGap'); $('plFormKH').classList.remove('hidden'); $('plFormKH').scrollIntoView({behavior:'smooth'});
+}
+async function plLuuKhach(){
+  const dt=[...$('pkDoiThu').querySelectorAll('input:checked')].map(c=>c.value).concat($('pkDoiThuKhac').value.split(',').map(s=>s.trim()).filter(String));
+  const o={ma:S.pkMa,loai:$('pkLoai').value,ten:$('pkTen').value,sdt:$('pkSdt').value,lienHe:$('pkLh').value,tinh:$('pkTinh').value,huyen:$('pkHuyen').value,
+    nvkd:$('pkNv').value,nppLk:$('pkNppLk').value,nhan:$('pkNhan').value,soCH:$('pkSoCH').value,kho:$('pkKho').checked,xe:$('pkXe').checked,
+    doiThu:dt.join(', '),dtTN:String($('pkDtTN').value).replace(',','.'),ghiChu:$('pkGhiChu').value};
+  if(S.user.vaiTro==='ADMIN') o.nppHT=$('pkNppHT').value;
+  const b=$('btnPkLuu'); b.disabled=true; msg('pkMsg','ok','Đang lưu...');
+  try{
+    const r=await call('luuKhachPL',S.user.ten,S.pin,o);
+    const i=S.pl.ds.findIndex(k=>k.ma===r.kh.ma); if(i>=0) S.pl.ds[i]=r.kh; else S.pl.ds.unshift(r.kh);
+    plDungDS(); plLocBoLoc(); veViecPL(); veKhPL(); if(S.user.vaiTro!=='NVKD') veTQPL(); plDem();
+    plDong('plFormKH'); msg('plMsg','ok',(S.pkMa?'Đã lưu khách ':'Đã thêm khách ')+r.kh.ten+'.'+(S.pkMa?'':' Bấm “Cập nhật gặp” để ghi buổi gặp đầu tiên.'));
+  }catch(e){ msg('pkMsg','err',e.message||e); }
+  finally{ b.disabled=false; }
+}
+
+/* ---------- Form cập nhật gặp + GPS ---------- */
+function plHTDoi(){ const gap=$('pgHT').value==='GAP'; $('pgGpsBox').classList.toggle('hidden',!gap); if(gap&&!S.gps) plLayGPS(); }
+function plGDDoi(){ const rot=$('pgGD').value==='ROT'; $('pgRotBox').classList.toggle('hidden',!rot); $('pgBuocBox').classList.toggle('hidden',rot); }
+function plLayGPS(){
+  S.gps=null; const el=$('pgGps');
+  if(!navigator.geolocation){ el.textContent='Thiết bị không hỗ trợ GPS.'; return; }
+  el.textContent='Đang lấy vị trí...';
+  navigator.geolocation.getCurrentPosition(p=>{
+    S.gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
+    el.innerHTML=`📍 Đã lấy vị trí (sai số ~${Math.round(p.coords.accuracy)} m) · <a target="_blank" href="https://maps.google.com/?q=${S.gps.lat},${S.gps.lng}">xem bản đồ</a>`;
+  },e=>{
+    el.innerHTML=`<span style="color:var(--err)">Không lấy được vị trí: ${e.code===1?'chưa cho phép quyền Vị trí – bật Vị trí cho trình duyệt/app rồi bấm “Lấy lại vị trí”':e.code===3?'quá thời gian chờ, thử lại ở nơi thoáng':'không xác định được vị trí'}.${APP?'':' Nên dùng app DNP Bán hàng để check-in.'}</span>`;
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
+}
+function plMoGap(ma){
+  const k=S.plMap[ma]; if(!k) return; S.pgMa=ma; S.gps=null;
+  $('pgTitle').textContent=(k.tt==='ROT'?'Mở lại: ':'Cập nhật gặp: ')+k.ten;
+  $('pgSub').textContent=`${k.loai} · ${k.tinh} · đang ở: ${plGdSo(k)} ${plGdTen(k)}`;
+  $('pgNgay').value=S.pl.homNay; $('pgNgay').max=S.pl.homNay; $('pgHT').value='GAP'; $('pgKQ').value=''; $('pgLyDo').value='';
+  $('pgKK').innerHTML=PL_KK.map(d=>`<label><input type="checkbox" value="${d}">${d}</label>`).join('');
+  plOpt('pgGD',PLGD[k.loai].map((g,i)=>[g,(i+1)+'. '+PLTEN[k.loai][g]]).concat([['ROT','✕ Đề xuất rớt (Sale Admin duyệt)']]));
+  $('pgGD').value=k.tt==='ROT'?PLGD[k.loai][0]:k.gd;
+  const nguoi=[...new Set([k.nvkd,S.user.ten,...(S.nvkdList||[]),...(S.pl.nguoi||[])])].filter(String);
+  plOpt('pgNguoi',nguoi.map(n=>[n,n])); $('pgNguoi').value=k.nvkd||S.user.ten;
+  $('pgBuoc').value=''; $('pgHan').value=plCong(S.pl.homNay,7); $('pgHan').min=S.pl.homNay;
+  plGDDoi(); hideMsg('pgMsg'); plDong('plFormKH'); $('plFormGap').classList.remove('hidden'); $('plFormGap').scrollIntoView({behavior:'smooth'}); plHTDoi();
+}
+async function plLuuGap(){
+  const ht=$('pgHT').value;
+  if(ht==='GAP'&&!S.gps&&!confirm('Chưa lấy được vị trí GPS.\n\nVẫn lưu và đánh dấu “không có GPS” (Sale Admin sẽ thấy)?')) return;
+  const o={ma:S.pgMa,ngayGap:$('pgNgay').value,hinhThuc:ht,ketQua:$('pgKQ').value,khoKhan:[...$('pgKK').querySelectorAll('input:checked')].map(c=>c.value),
+    gdMoi:$('pgGD').value,lyDoRot:$('pgLyDo').value,buoc:$('pgBuoc').value,nguoiLam:$('pgNguoi').value,han:$('pgHan').value};
+  if(ht==='GAP'&&S.gps) Object.assign(o,S.gps);
+  if(o.gdMoi==='ROT'&&!confirm('Đề xuất rớt khách này? Sale Admin sẽ duyệt.')) return;
+  const b=$('btnPgLuu'); b.disabled=true; msg('pgMsg','ok','Đang lưu...');
+  try{
+    const r=await call('luuGapPL',S.user.ten,S.pin,o);
+    const i=S.pl.ds.findIndex(k=>k.ma===r.kh.ma); if(i>=0) S.pl.ds[i]=r.kh;
+    S.pl.nk.push({luc:S.pl.homNay+' 00:00',ma:r.kh.ma,tenKH:r.kh.ten,nguoi:S.user.ten,ngayGap:o.ngayGap,hinhThuc:ht,ketQua:o.ketQua,gdMoi:o.gdMoi==='ROT'?'DE XUAT ROT':o.gdMoi,loai:'GAP',banDo:ht==='GAP'?(S.gps?'x':'KHONG CO GPS'):''});
+    plDungDS(); veViecPL(); veKhPL(); if(S.user.vaiTro!=='NVKD') veTQPL(); plDem();
+    plDong('plFormGap'); msg('plMsg','ok',`Đã cập nhật ${r.kh.ten}`+(o.gdMoi==='ROT'?' – đang chờ Sale Admin duyệt rớt.':'.'));
+  }catch(e){ msg('pgMsg','err',e.message||e); }
+  finally{ b.disabled=false; }
+}
+async function plDuyetRot(ma,dongY){
+  const k=S.plMap[ma]; if(!k) return;
+  const ghi=prompt(dongY?`Duyệt RỚT khách ${k.ten}?\nLý do NVKD: ${k.lyDo}\n\nGhi chú (không bắt buộc):`:`Không duyệt rớt – khách ${k.ten} quay lại theo đuổi.\nGhi chú cho NVKD:`,'');
+  if(ghi===null) return;
+  try{ const r=await call('duyetRotPL',S.user.ten,S.pin,ma,dongY,ghi); const i=S.pl.ds.findIndex(x=>x.ma===ma); S.pl.ds[i]=r.kh; plDungDS(); veViecPL(); veKhPL(); veTQPL(); plDem(); msg('plMsg','ok',(dongY?'Đã duyệt rớt ':'Đã trả lại theo đuổi ')+k.ten+'.'); }
+  catch(e){ msg('plMsg','err',e.message||e); }
+}
+
+/* ---------- Tổng quan (Admin / BLĐ) ---------- */
+function plTuan(lui){ // tuần thứ 2 → chủ nhật, lui = số tuần lùi
+  const d=new Date(Date.parse(S.pl.homNay)); const thu=(d.getUTCDay()+6)%7; const dau=plCong(S.pl.homNay,-thu-7*lui); return [dau,plCong(dau,6)];
+}
+function veTQPL(){
+  if(!S.pl||S.user.vaiTro==='NVKD') return;
+  const hn=S.pl.homNay, ds=S.pl.ds, dang=ds.filter(k=>k.tt==='DANG');
+  // 1. Phễu
+  const pheu=l=>{ const a=dang.filter(k=>k.loai===l), mx=Math.max(1,...PLGD[l].map(g=>a.filter(k=>k.gd===g).length));
+    return `<div class="soSec"><h3>Phễu ${l==='NPP'?'NPP':'C2 / Đại lý'} · ${a.length} đang theo đuổi · ${ds.filter(k=>k.loai===l&&k.tt==='ROT').length} rớt</h3>`+PLGD[l].map((g,i)=>{ const n=a.filter(k=>k.gd===g).length;
+      return `<div class="plBar"><span>${i+1}. ${PLTEN[l][g]}</span><div><i style="width:${Math.round(n/mx*100)}%"></i></div><b>${n}</b></div>`; }).join('')+'</div>'; };
+  // 2. Chờ duyệt rớt
+  const cho=ds.filter(k=>k.tt==='CHO DUYET ROT');
+  const choH=cho.length?`<div class="grpT">Chờ duyệt rớt (${cho.length})</div>`+cho.map(k=>plThe(k)).join(''):'';
+  // 3. Cảnh báo – xấu → tốt, nhóm theo vùng
+  const cb=[];
+  dang.forEach(k=>{
+    if(k.han&&k.han<hn) cb.push({k,muc:3,txt:`Bước tiếp quá hạn ${plNgayLech(hn,k.han)} ngày`});
+    else if(!k.buoc) cb.push({k,muc:2,txt:'Chưa có bước tiếp theo'});
+    if(k.capNhat&&plNgayLech(hn,k.capNhat)>PL_TRE[k.loai]) cb.push({k,muc:2,txt:`${plNgayLech(hn,k.capNhat)} ngày chưa cập nhật`});
+    const cuoi=PLGD[k.loai][PLGD[k.loai].length-1];
+    if(k.gd!==cuoi&&k.ngayGd&&plNgayLech(hn,k.ngayGd)>PL_DUNG) cb.push({k,muc:1,txt:`Đứng ở “${PLTEN[k.loai][k.gd]}” ${plNgayLech(hn,k.ngayGd)} ngày`});
+  });
+  const moc7=plCong(hn,-7);
+  S.pl.nk.filter(n=>n.banDo==='KHONG CO GPS'&&(n.ngayGap||n.luc.slice(0,10))>=moc7).forEach(n=>{ const k=S.plMap[n.ma]; if(k) cb.push({k,muc:1,txt:`Gặp trực tiếp ${plDd(n.ngayGap)} không có GPS (${n.nguoi})`}); });
+  const vung=[...new Set(cb.map(c=>c.k.kv||'Khác'))].sort();
+  const cbH=cb.length?vung.map(v=>{ const a=cb.filter(c=>(c.k.kv||'Khác')===v).sort((x,y)=>y.muc-x.muc||x.k.tinh.localeCompare(y.k.tinh));
+    return `<tr class="grp"><td colspan="4">${esc(v)} (${a.length})</td></tr>`+a.map(c=>`<tr><td class="${c.muc===3?'alert':''}">${esc(c.txt)}</td><td>${esc(c.k.ten)} <span class="ntTag">${c.k.loai}</span></td><td>${esc(c.k.tinh)}</td><td>${esc(c.k.nvkd)}</td></tr>`).join(''); }).join('')
+    :'<tr><td colspan="4" class="hint">Không có cảnh báo.</td></tr>';
+  // 4. Phủ tỉnh (NPP)
+  const MUC=['Trống','Tiềm năng / đã gặp','Đàm phán / thỏa thuận','Có đơn đầu','NPP đang hoạt động'];
+  const mucNPP=k=>({'TIEM NANG':1,'DA GAP':1,'DAM PHAN':2,'THOA THUAN':2,'DON DAU':3,'HOAT DONG':4})[k.gd]||0;
+  const tinh=S.pl.tinhs.map(t=>{ const a=dang.filter(k=>k.loai==='NPP'&&k.tinh===t.tinh); const m=Math.max(0,...a.map(mucNPP));
+    return {tinh:t.tinh,kv:t.kv||'Khác',m,ten:a.filter(k=>mucNPP(k)===m).map(k=>k.ten).join(', ')}; });
+  const vt=[...new Set(tinh.map(t=>t.kv))].sort();
+  const phuH=vt.map(v=>{ const a=tinh.filter(t=>t.kv===v).sort((x,y)=>x.m-y.m||x.tinh.localeCompare(y.tinh));
+    return `<tr class="grp"><td colspan="3">${esc(v)} · ${a.filter(t=>t.m===4).length}/${a.length} tỉnh có NPP hoạt động</td></tr>`+a.map(t=>`<tr><td>${esc(t.tinh)}</td><td class="${t.m<=1?'alert':''}">${MUC[t.m]}</td><td>${esc(t.ten)}</td></tr>`).join(''); }).join('');
+  const dat=tinh.filter(t=>t.m===4).length;
+  // 5. Báo cáo tuần
+  const tuan=S.plTuan||0, [tu,den]=plTuan(tuan);
+  const nk=S.pl.nk.filter(n=>{ const d=n.ngayGap||n.luc.slice(0,10); return d>=tu&&d<=den; });
+  const nvs=[...new Set(ds.map(k=>k.nvkd))].filter(String).sort();
+  const bc=nvs.map(nv=>{ const maNV=new Set(ds.filter(k=>k.nvkd===nv).map(k=>k.ma)), a=nk.filter(n=>maNV.has(n.ma));
+    return {nv,gap:a.filter(n=>n.loai==='GAP'&&n.hinhThuc==='GAP').length,dt:a.filter(n=>n.loai==='GAP'&&n.hinhThuc!=='GAP').length,
+      moi:a.filter(n=>n.loai==='TAO MOI').length,len:a.filter(n=>n.gdMoi&&n.gdCu&&n.gdMoi!==n.gdCu&&!/ROT/.test(n.gdMoi)).length,rot:a.filter(n=>/ROT/.test(n.gdMoi)).length,
+      toi:ds.filter(k=>k.nvkd===nv&&k.tt==='DANG'&&k.han&&k.han>den&&k.han<=plCong(den,7)).length}; });
+  const bcH=bc.map(o=>`<tr><td>${esc(o.nv)}</td><td class="r">${o.gap}</td><td class="r">${o.dt}</td><td class="r">${o.moi}</td><td class="r">${o.len}</td><td class="r">${o.rot}</td><td class="r">${o.toi}</td></tr>`).join('');
+  const tuanOpt=[0,1,2,3,4,5].map(i=>{ const [a,b]=plTuan(i); return `<option value="${i}" ${i===tuan?'selected':''}>${i===0?'Tuần này':i===1?'Tuần trước':i+' tuần trước'} (${plDd(a).slice(0,5)}–${plDd(b).slice(0,5)})</option>`; }).join('');
+  $('plPaneTQ').innerHTML=`<div class="card">${pheu('NPP')}${pheu('C2')}</div>${choH}
+    <div class="card soSec"><h3>Cảnh báo (${cb.length}) – xấu → tốt, theo vùng</h3><div class="tw"><table><thead><tr><th>Vấn đề</th><th>Khách</th><th>Tỉnh</th><th>NVKD</th></tr></thead><tbody>${cbH}</tbody></table></div></div>
+    <div class="card soSec"><h3>Phủ NPP theo tỉnh · ${dat}/${tinh.length} tỉnh có NPP đang hoạt động</h3><div class="hint">Mục tiêu: mỗi tỉnh Đà Nẵng → Cà Mau tối thiểu 1 NPP. Xếp tỉnh yếu lên trước.</div><div class="tw"><table><thead><tr><th>Tỉnh</th><th>Tình trạng</th><th>NPP</th></tr></thead><tbody>${phuH}</tbody></table></div></div>
+    <div class="card soSec"><h3>Báo cáo tuần</h3><select id="plTuanSel" onchange="S.plTuan=+this.value;veTQPL()">${tuanOpt}</select>
+      <div class="tw" style="margin-top:8px"><table><thead><tr><th>NVKD</th><th class="r">Gặp trực tiếp</th><th class="r">ĐT/Zalo</th><th class="r">Khách mới</th><th class="r">Lên GĐ</th><th class="r">Đề xuất rớt</th><th class="r">Việc tuần sau</th></tr></thead><tbody>${bcH}</tbody></table></div>
+      <button class="sec" onclick="plXuatExcel()">Tải Excel pipeline + báo cáo tuần</button><div class="msg" id="plXMsg"></div></div>`;
+}
+async function plXuatExcel(){
+  try{
+    msg('plXMsg','ok','Đang tạo file...'); await napXLSX();
+    const [tu,den]=plTuan(S.plTuan||0), wb=XLSX.utils.book_new();
+    const kh=S.pl.ds.map(k=>({'Mã':k.ma,'Loại':k.loai,'Tên':k.ten,'Tỉnh':k.tinh,'Huyện':k.huyen,'Vùng':k.kv,'NVKD':k.nvkd,'Giai đoạn':plGdSo(k)+' '+plGdTen(k),'Trạng thái':k.tt,
+      'Liên hệ':k.lienHe,'SĐT':k.sdt,'Điểm tiềm năng':k.diem,'Nhãn đang bán':k.nhan,'Số CH/ĐL':k.soCH||'','Kho':k.kho?'Có':'','Xe':k.xe?'Có':'','Đối thủ':k.doiThu,
+      'DT tiềm năng (tỷ/tháng)':k.dtTN||'','Bước tiếp':k.buoc,'Người làm':k.nguoiLam,'Hạn':plDd(k.han),'Cập nhật cuối':plDd(k.capNhat),'Ngày đơn đầu':plDd(k.donDau),'NPP liên kết':k.nppLk,'Lý do rớt':k.lyDo}));
+    const nk=S.pl.nk.filter(n=>{ const d=n.ngayGap||n.luc.slice(0,10); return d>=tu&&d<=den; }).map(n=>({'Ngày':plDd(n.ngayGap||n.luc.slice(0,10)),'Khách':n.tenKH,'Người':n.nguoi,
+      'Hình thức':PL_HT[n.hinhThuc]||n.loai,'Kết quả':n.ketQua,'Vướng':n.khoKhan||'','GĐ cũ':n.gdCu||'','GĐ mới':n.gdMoi||'','Bước tiếp':n.buoc||'','Người làm':n.nguoiLam||'','Hạn':plDd(n.han),'Vị trí':n.banDo||''}));
+    const toi=S.pl.ds.filter(k=>k.tt==='DANG'&&k.han&&k.han>den&&k.han<=plCong(den,7)).sort((a,b)=>a.nvkd.localeCompare(b.nvkd)||a.han.localeCompare(b.han))
+      .map(k=>({'NVKD':k.nvkd,'Khách':k.ten,'Tỉnh':k.tinh,'Việc':k.buoc,'Người làm':k.nguoiLam,'Hạn':plDd(k.han)}));
+    [['Khach hang',kh],['Nhat ky tuan',nk],['Viec tuan sau',toi]].forEach(([t,rows])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{'':'Không có dữ liệu'}]),t));
+    XLSX.writeFile(wb,`Pipeline_${plDd(tu).replace(/\//g,'.')}-${plDd(den).replace(/\//g,'.')}.xlsx`);
+    msg('plXMsg','ok','Đã tải file.');
+  }catch(e){ msg('plXMsg','err',e.message||e); }
+}
 /* ---------- Đơn chờ NPP xác nhận (ADMIN) ---------- */
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function taiChoXN(){
@@ -1040,8 +1390,9 @@ function goiYDA(){
 
 /* ---------- Tab & Doanh thu ---------- */
 function moTab(t){
-  ['Nhap','DT','DB','TK','DA','NT'].forEach(x=>{ $('tab'+x).classList.toggle('hidden',x!==t); $('tb'+x).classList.toggle('on',x===t); });
+  ['Nhap','DT','DB','TK','DA','NT','PL'].forEach(x=>{ $('tab'+x).classList.toggle('hidden',x!==t); $('tb'+x).classList.toggle('on',x===t); });
   if(t==='NT' && !S.nb) taiNB();
+  if(t==='PL' && !S.pl) taiPL();
   document.body.classList.toggle('wide',t==='DB');
   if(t==='DT' && !S.dt) taiDT(false);
   if(t==='DB'){ if(!S.db) taiDB(); else kiemTraLamMoi(); }
@@ -1255,6 +1606,15 @@ const DEMO_API = {
     tk:{'0987654321':{don:3,dt:450e6,cuoi:'2026-12-18',da:2,daMo:1}} }),
   luuNhaThau: p => ({status:'OK',moi:!p.sdtCu,nt:{sdt:p.sdt,ten:p.tenNT,loai:p.phanLoai,tinh:p.tinh,quan:p.quan,nvkd:'DUY THANH',mst:p.mst,diaChi:p.diaChi,dauMoi:p.dauMoi,chucVu:p.chucVu},daChuyen:0}),
   luuDuAn: p => ({status:'OK',ma:p.ma||'DA261220-130000',moi:!p.ma,ntMoi:null}),
+  getPipeline: () => ({ds:[{ma:'PL0001',loai:'NPP',ten:'NPP Hưng Thịnh',tinh:'CAN THO',huyen:'Ninh Kiều',kv:'MIEN TAY',nvkd:'VIET KHANG',nppLk:'',lienHe:'Anh Hưng',sdt:'0909123456',nhan:'Bình Minh',soCH:30,kho:true,xe:true,diem:4,doiThu:'Bình Minh',dtTN:0.6,gd:'DAM PHAN',ngayGd:'2026-10-20',tt:'DANG',lyDo:'',nppHT:'',donDau:'',capNhat:'2026-12-01',buoc:'Gửi chính sách CK',nguoiLam:'VIET KHANG',han:'2026-12-20',nguoiTao:'VIET KHANG',taoLuc:'2026-10-01',ghiChu:''},
+    {ma:'PL0002',loai:'C2',ten:'Cửa hàng Ba Tư',tinh:'CAN THO',huyen:'',kv:'MIEN TAY',nvkd:'DUY THANH',nppLk:'NPP A',lienHe:'',sdt:'0912000111',nhan:'',soCH:0,kho:false,xe:false,diem:'',doiThu:'',dtTN:0,gd:'DA GAP',ngayGd:'2026-12-10',tt:'CHO DUYET ROT',lyDo:'Không đủ vốn',nppHT:'',donDau:'',capNhat:'2026-12-20',buoc:'',nguoiLam:'',han:'',nguoiTao:'DUY THANH',taoLuc:'2026-12-01',ghiChu:''},
+    {ma:'PL0003',loai:'NPP',ten:'NPP Đức Minh',tinh:'DONG NAI',huyen:'',kv:'MIEN DONG',nvkd:'DUY THANH',nppLk:'',lienHe:'Chị Lan',sdt:'0988777666',nhan:'',soCH:5,kho:true,xe:false,diem:2,doiThu:'',dtTN:0,gd:'HOAT DONG',ngayGd:'2026-11-01',tt:'DANG',lyDo:'',nppHT:'DUC MINH',donDau:'2026-09-01',capNhat:'2026-12-23',buoc:'Chốt đơn Tết',nguoiLam:'DUY THANH',han:'2026-12-24',nguoiTao:'HE THONG',taoLuc:'2026-12-01',ghiChu:''}],
+    nk:[{luc:'2026-12-22 10:00',ma:'PL0003',tenKH:'NPP Đức Minh',nguoi:'DUY THANH',ngayGap:'2026-12-22',hinhThuc:'GAP',ketQua:'ok',gdCu:'DON DAU',gdMoi:'HOAT DONG',loai:'GAP',banDo:'KHONG CO GPS'}],
+    tinhs:[{tinh:'CAN THO',kv:'MIEN TAY'},{tinh:'DONG NAI',kv:'MIEN DONG'},{tinh:'AN GIANG',kv:'MIEN TAY'}],npps:['DUC MINH'],nguoi:['DUY THANH','VIET KHANG'],homNay:'2026-12-24',vaiTro:'ADMIN'}),
+  getPipelineNK: () => [{luc:'2026-12-22 10:00',ma:'PL0003',tenKH:'x',nguoi:'DUY THANH',ngayGap:'2026-12-22',hinhThuc:'GAP',ketQua:'Gặp chủ, chốt đơn',gdCu:'DON DAU',gdMoi:'HOAT DONG',buoc:'Chốt đơn Tết',nguoiLam:'DUY THANH',han:'2026-12-24',banDo:'https://maps.google.com/?q=10,106',loai:'GAP'}],
+  luuKhachPL: (t,p,o) => ({kh:{...o,ma:o.ma||'PL0009',kv:'',diem:2,gd:'TIEM NANG',ngayGd:'2026-12-24',tt:'DANG',lyDo:'',nppHT:o.nppHT||'',donDau:'',capNhat:'2026-12-24',buoc:'',nguoiLam:'',han:'',soCH:+o.soCH||0,dtTN:+o.dtTN||0}}),
+  luuGapPL: (t,p,o) => { if(!o.ketQua) throw new Error('Nhập kết quả buổi gặp.'); const k={...S.plMap[o.ma]}; if(o.gdMoi==='ROT'){k.tt='CHO DUYET ROT';k.lyDo=o.lyDoRot;} else {k.gd=o.gdMoi;k.buoc=o.buoc;k.nguoiLam=o.nguoiLam;k.han=o.han;} k.capNhat='2026-12-24'; return {kh:k}; },
+  duyetRotPL: (t,p,ma,d) => ({kh:{...S.plMap[ma],tt:d?'ROT':'DANG',lyDo:d?S.plMap[ma].lyDo:''}}),
   getChoXacNhan: () => [{key:'1|a',ngay:'20/12/2026',nvkd:'DUC THINH',npp:'NPP A',tinh:'DONG NAI',ten:'Hùng sắt',giaTri:18500000,nguoiNhap:'DUC THINH',nhap:'20/12 10:00'},{key:'2|b',ngay:'21/12/2026',nvkd:'VIET KHANG',npp:'NPP B',tinh:'CAN THO',ten:'Anh Tư (Nhà thầu/Thợ)',giaTri:5000000,nguoiNhap:'VIET KHANG',nhap:'21/12 09:00'}],
   xacNhanDon: (t,p,k) => ({ok:k.length,daCo:0,mat:0,cho:[],ganDay:[]}),
   xuatSellOut: () => ({header:['NGAY','NVKD','NPP','GIA TRI'], ngayCot:[0], rows:[['2026-12-01','DUY THANH','NPP A',12500000]], tong:12500000}),
