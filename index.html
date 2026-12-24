@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v25';
+window.APP_VER = 'v27';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -82,7 +82,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .ntTag.gd{background:#dff0e6;color:#1d6b3a} .ntTag.rot{background:#fde2e2;color:#b42318}
   .plBtnS{width:auto;margin:0;padding:8px 14px;font-size:14px}
-  .plBar{display:grid;grid-template-columns:150px 1fr 34px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+  .plBar{display:grid;grid-template-columns:150px 1fr 92px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
   .plBar div{background:#eef2f7;border-radius:5px;height:14px;overflow:hidden} .plBar i{display:block;height:100%;background:var(--blue);border-radius:5px}
   .plBar b{text-align:right}
   .plNK{border-top:1px dashed var(--line);padding:7px 0;font-size:13px}
@@ -449,6 +449,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       <div class="chk" id="pkDoiThu"></div>
       <input id="pkDoiThuKhac" placeholder="Nhãn khác (nếu có)" style="margin-top:6px">
       <label>Doanh thu tiềm năng (tỷ đồng / tháng)</label><input id="pkDtTN" type="number" inputmode="decimal" step="0.01" min="0" placeholder="VD: 0,5">
+      <div id="pkTgBox" class="hidden"><label>Target 2027 (tỷ đồng / năm) – Sale Admin đặt</label><input id="pkTg" type="number" inputmode="decimal" step="0.1" min="0"></div>
       <div id="pkHTBox" class="hidden"><label>Gắn với NPP trong hệ thống (để tự nhận đơn Sell In)</label><select id="pkNppHT"></select></div>
       <label>Ghi chú</label><textarea id="pkGhiChu"></textarea>
       <button id="btnPkLuu" onclick="plLuuKhach()">Lưu</button>
@@ -1080,7 +1081,7 @@ function plThe(k,opt){
   const qua=k.tt==='DANG'&&k.han&&k.han<hn, gan=k.tt==='DANG'&&k.han&&!qua&&plNgayLech(k.han,hn)<=2;
   const cls=k.tt==='ROT'?'xong':qua?'qua':(gan||cham)?'gan':'';
   const sao=k.loai==='NPP'&&k.diem!==''?` · ★ ${k.diem}/4`:'';
-  const dt=k.dtTN?` · tiềm năng ${String(k.dtTN).replace('.',',')} tỷ/th`:'';
+  const dt=(k.tg?` · <b>target 2027: ${String(k.tg).replace('.',',')} tỷ</b>`:'')+(k.dtTN?` · tiềm năng ${String(k.dtTN).replace('.',',')} tỷ/th`:'');
   const tag=k.tt==='CHO DUYET ROT'?'<span class="ntTag rot">Chờ duyệt rớt</span>':`<span class="ntTag gd${k.tt==='ROT'?' rot':''}">${plGdSo(k)} · ${esc(plGdTen(k))}</span>`;
   const buoc=k.tt==='DANG'?(k.buoc?`<div class="l"><b class="han">${qua?'Quá hạn ':'Hạn '}${plDd(k.han)}</b> · ${esc(k.buoc)} — <i>${esc(k.nguoiLam)}</i></div>`:'<div class="l" style="color:var(--err)">Chưa có bước tiếp theo</div>'):'';
   const rot=k.lyDo?`<div class="l">Lý do rớt: ${esc(k.lyDo)}</div>`:'';
@@ -1136,7 +1137,7 @@ async function plLichSu(ma,btn){
 }
 
 /* ---------- Form hồ sơ khách ---------- */
-function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'); }
+function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'); $('pkTgBox').classList.toggle('hidden',S.user.vaiTro!=='ADMIN'); }
 function plMoKhach(ma){
   if(!S.pl) return;
   const k=ma?S.plMap[ma]:null; S.pkMa=ma||'';
@@ -1154,7 +1155,7 @@ function plMoKhach(ma){
   $('pkLoai').value=k?k.loai:'NPP'; $('pkTen').value=k?k.ten:''; $('pkSdt').value=k?k.sdt:''; $('pkLh').value=k?k.lienHe:'';
   $('pkTinh').value=k?k.tinh:''; $('pkHuyen').value=k?k.huyen:''; $('pkNv').value=k?k.nvkd:''; $('pkNppLk').value=k?k.nppLk:''; $('pkNppHT').value=k?k.nppHT:'';
   $('pkNhan').value=k?k.nhan:''; $('pkSoCH').value=k&&k.soCH?k.soCH:''; $('pkKho').checked=!!(k&&k.kho); $('pkXe').checked=!!(k&&k.xe);
-  $('pkDtTN').value=k&&k.dtTN?k.dtTN:''; $('pkGhiChu').value=k?k.ghiChu:'';
+  $('pkDtTN').value=k&&k.dtTN?k.dtTN:''; $('pkGhiChu').value=k?k.ghiChu:''; $('pkTg').value=k&&k.tg?k.tg:'';
   plLoaiDoi(); hideMsg('pkMsg'); plDong('plFormGap'); $('plFormKH').classList.remove('hidden'); $('plFormKH').scrollIntoView({behavior:'smooth'});
 }
 async function plLuuKhach(){
@@ -1162,7 +1163,7 @@ async function plLuuKhach(){
   const o={ma:S.pkMa,loai:$('pkLoai').value,ten:$('pkTen').value,sdt:$('pkSdt').value,lienHe:$('pkLh').value,tinh:$('pkTinh').value,huyen:$('pkHuyen').value,
     nvkd:$('pkNv').value,nppLk:$('pkNppLk').value,nhan:$('pkNhan').value,soCH:$('pkSoCH').value,kho:$('pkKho').checked,xe:$('pkXe').checked,
     doiThu:dt.join(', '),dtTN:String($('pkDtTN').value).replace(',','.'),ghiChu:$('pkGhiChu').value};
-  if(S.user.vaiTro==='ADMIN') o.nppHT=$('pkNppHT').value;
+  if(S.user.vaiTro==='ADMIN'){ o.nppHT=$('pkNppHT').value; o.tg=String($('pkTg').value).replace(',','.'); }
   const b=$('btnPkLuu'); b.disabled=true; msg('pkMsg','ok','Đang lưu...');
   try{
     const r=await call('luuKhachPL',S.user.ten,S.pin,o);
@@ -1234,8 +1235,9 @@ function veTQPL(){
   const hn=S.pl.homNay, ds=S.pl.ds, dang=ds.filter(k=>k.tt==='DANG');
   // 1. Phễu
   const pheu=l=>{ const a=dang.filter(k=>k.loai===l), mx=Math.max(1,...PLGD[l].map(g=>a.filter(k=>k.gd===g).length));
-    return `<div class="soSec"><h3>Phễu ${l==='NPP'?'NPP':'C2 / Đại lý'} · ${a.length} đang theo đuổi · ${ds.filter(k=>k.loai===l&&k.tt==='ROT').length} rớt</h3>`+PLGD[l].map((g,i)=>{ const n=a.filter(k=>k.gd===g).length;
-      return `<div class="plBar"><span>${i+1}. ${PLTEN[l][g]}</span><div><i style="width:${Math.round(n/mx*100)}%"></i></div><b>${n}</b></div>`; }).join('')+'</div>'; };
+    const tgL=a.reduce((x,k)=>x+(k.tg||0),0), f1=v=>v.toLocaleString('vi-VN',{maximumFractionDigits:1});
+    return `<div class="soSec"><h3>Phễu ${l==='NPP'?'NPP':'C2 / Đại lý'} · ${a.length} đang theo đuổi · ${ds.filter(k=>k.loai===l&&k.tt==='ROT').length} rớt${tgL?` · target 2027: ${f1(tgL)} tỷ`:''}</h3>`+PLGD[l].map((g,i)=>{ const b=a.filter(k=>k.gd===g), n=b.length, t=b.reduce((x,k)=>x+(k.tg||0),0);
+      return `<div class="plBar"><span>${i+1}. ${PLTEN[l][g]}</span><div><i style="width:${Math.round(n/mx*100)}%"></i></div><b>${n}${t?`<small> · ${f1(t)} tỷ</small>`:''}</b></div>`; }).join('')+'</div>'; };
   // 2. Chờ duyệt rớt
   const cho=ds.filter(k=>k.tt==='CHO DUYET ROT');
   const choH=cho.length?`<div class="grpT">Chờ duyệt rớt (${cho.length})</div>`+cho.map(k=>plThe(k)).join(''):'';
@@ -1286,7 +1288,7 @@ async function plXuatExcel(){
     const [tu,den]=plTuan(S.plTuan||0), wb=XLSX.utils.book_new();
     const kh=S.pl.ds.map(k=>({'Mã':k.ma,'Loại':k.loai,'Tên':k.ten,'Tỉnh':k.tinh,'Huyện':k.huyen,'Vùng':k.kv,'NVKD':k.nvkd,'Giai đoạn':plGdSo(k)+' '+plGdTen(k),'Trạng thái':k.tt,
       'Liên hệ':k.lienHe,'SĐT':k.sdt,'Điểm tiềm năng':k.diem,'Nhãn đang bán':k.nhan,'Số CH/ĐL':k.soCH||'','Kho':k.kho?'Có':'','Xe':k.xe?'Có':'','Đối thủ':k.doiThu,
-      'DT tiềm năng (tỷ/tháng)':k.dtTN||'','Bước tiếp':k.buoc,'Người làm':k.nguoiLam,'Hạn':plDd(k.han),'Cập nhật cuối':plDd(k.capNhat),'Ngày đơn đầu':plDd(k.donDau),'NPP liên kết':k.nppLk,'Lý do rớt':k.lyDo}));
+      'Target 2027 (tỷ)':k.tg||'','DT tiềm năng (tỷ/tháng)':k.dtTN||'','Bước tiếp':k.buoc,'Người làm':k.nguoiLam,'Hạn':plDd(k.han),'Cập nhật cuối':plDd(k.capNhat),'Ngày đơn đầu':plDd(k.donDau),'NPP liên kết':k.nppLk,'Lý do rớt':k.lyDo}));
     const nk=S.pl.nk.filter(n=>{ const d=n.ngayGap||n.luc.slice(0,10); return d>=tu&&d<=den; }).map(n=>({'Ngày':plDd(n.ngayGap||n.luc.slice(0,10)),'Khách':n.tenKH,'Người':n.nguoi,
       'Hình thức':PL_HT[n.hinhThuc]||n.loai,'Kết quả':n.ketQua,'Vướng':n.khoKhan||'','GĐ cũ':n.gdCu||'','GĐ mới':n.gdMoi||'','Bước tiếp':n.buoc||'','Người làm':n.nguoiLam||'','Hạn':plDd(n.han),'Vị trí':n.banDo||''}));
     const toi=S.pl.ds.filter(k=>k.tt==='DANG'&&k.han&&k.han>den&&k.han<=plCong(den,7)).sort((a,b)=>a.nvkd.localeCompare(b.nvkd)||a.han.localeCompare(b.han))
