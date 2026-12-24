@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v22';
+window.APP_VER = 'v23';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -80,6 +80,9 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   .seg button.on{background:var(--blue);color:#fff}
   #dbPaneSO{max-width:1100px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .xnWrap{max-height:420px;overflow:auto;margin:8px 0;border:1px solid #e3e8ef;border-radius:8px}
+  .xnWrap input[type=checkbox]{width:18px;height:18px;margin:0}
+  .xnWrap td{vertical-align:top} .xnWrap .r{text-align:right;white-space:nowrap}
   .soGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
   .soCard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
   .soCard span{font-size:12px;color:var(--muted)} .soCard b{display:block;font-size:22px;color:var(--blue);margin:2px 0}
@@ -232,6 +235,20 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     <div class="hint" id="ganDayHint">NVKD sửa/xóa được đơn mình nhập trong ngày nhập, khi NPP chưa xác nhận. Qua ngày: liên hệ Sale Admin.</div>
     <table><thead><tr><th>Ngày</th><th>NPP / Khách</th><th class="num">Giá trị</th><th>XN</th><th></th></tr></thead>
     <tbody id="tGanDay"><tr><td colspan="5" class="hint">Chưa có đơn</td></tr></tbody></table>
+  </div>
+
+  <!-- ĐƠN CHỜ NPP XÁC NHẬN (chỉ Sale Admin) -->
+  <div class="card hidden" id="xnCard">
+    <div class="top"><b>Đơn chờ NPP xác nhận <span id="xnDem"></span></b><button class="link" onclick="taiChoXN()">Tải lại</button></div>
+    <div class="row2">
+      <div><label>NPP</label><select id="xnNpp" onchange="S.xnChon=new Set();veChoXN()"><option value="">Tất cả</option></select></div>
+      <div><label>NVKD</label><select id="xnNv" onchange="S.xnChon=new Set();veChoXN()"><option value="">Tất cả</option></select></div>
+    </div>
+    <div class="xnWrap"><table><thead><tr><th style="width:28px"><input type="checkbox" id="xnTatCa" onchange="chonTatCaXN(this.checked)"></th><th>Ngày</th><th>NPP / Khách</th><th class="r">Giá trị</th></tr></thead>
+      <tbody id="xnList"><tr><td colspan="4" class="hint">Đang tải...</td></tr></tbody></table></div>
+    <button id="btnXN" onclick="xacNhanChon()" disabled>Xác nhận đơn đã chọn</button>
+    <div class="hint">Đã xác nhận thì đơn bị khóa: không sửa, không xóa, không đổi lại được.</div>
+    <div class="msg" id="xnMsg"></div>
   </div>
 
   <!-- XUẤT EXCEL DATA SELL OUT (chỉ Sale Admin) -->
@@ -929,11 +946,49 @@ async function xuatExcel(){
   }catch(e){ msg('xMsg','err',e.message||e); }
   finally{ b.disabled=false; }
 }
+/* ---------- Đơn chờ NPP xác nhận (ADMIN) ---------- */
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function taiChoXN(){
+  S.xnTai=true; $('xnList').innerHTML='<tr><td colspan="4" class="hint">Đang tải...</td></tr>';
+  try{ S.xn=await call('getChoXacNhan',S.user.ten,S.pin); S.xnChon=new Set(); locChoXN(); veChoXN(); }
+  catch(e){ S.xnTai=false; msg('xnMsg','err',e.message||e); $('xnList').innerHTML=''; }
+}
+function locChoXN(){
+  const giu=(id,arr)=>{ const v=$(id).value; $(id).innerHTML='<option value="">Tất cả</option>'+[...new Set(arr)].filter(String).sort().map(x=>`<option>${x}</option>`).join(''); if([...$(id).options].some(o=>o.value===v)) $(id).value=v; };
+  giu('xnNpp',S.xn.map(o=>o.npp)); giu('xnNv',S.xn.map(o=>o.nvkd));
+}
+function dsXN(){ const np=$('xnNpp').value, nv=$('xnNv').value; return (S.xn||[]).filter(o=>(!np||o.npp===np)&&(!nv||o.nvkd===nv)); }
+function veChoXN(){
+  const ds=dsXN(); $('xnDem').textContent=`(${(S.xn||[]).length})`;
+  $('xnList').innerHTML=ds.length? ds.map(o=>`<tr><td><input type="checkbox" data-k="${esc(o.key)}" ${S.xnChon.has(o.key)?'checked':''} onchange="chonXN(this)"></td>
+    <td>${o.ngay}<div class="hint">${esc(o.nvkd)}</div></td><td><b>${esc(o.npp)}</b><div class="hint">${esc(o.ten)}${o.tinh?' · '+esc(o.tinh):''}</div></td><td class="r">${fmt(o.giaTri)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="hint">Không có đơn chờ xác nhận.</td></tr>';
+  capNhatNutXN();
+}
+function chonXN(cb){ cb.checked?S.xnChon.add(cb.dataset.k):S.xnChon.delete(cb.dataset.k); capNhatNutXN(); }
+function chonTatCaXN(on){ dsXN().forEach(o=>on?S.xnChon.add(o.key):S.xnChon.delete(o.key)); veChoXN(); }
+function capNhatNutXN(){
+  const ds=dsXN(), chon=ds.filter(o=>S.xnChon.has(o.key)), tong=chon.reduce((a,o)=>a+o.giaTri,0);
+  $('btnXN').disabled=!chon.length; $('btnXN').textContent=chon.length?`Xác nhận ${chon.length} đơn · ${fmt(tong)} đ`:'Xác nhận đơn đã chọn';
+  $('xnTatCa').checked=ds.length>0 && ds.every(o=>S.xnChon.has(o.key));
+}
+async function xacNhanChon(){
+  const chon=dsXN().filter(o=>S.xnChon.has(o.key)); if(!chon.length) return;
+  const tong=chon.reduce((a,o)=>a+o.giaTri,0);
+  if(!confirm(`Xác nhận NPP cho ${chon.length} đơn, tổng ${fmt(tong)} đ?\n\nSau khi xác nhận, các đơn này bị khóa: không sửa, không xóa, không đổi lại được.`)) return;
+  const b=$('btnXN'); b.disabled=true; msg('xnMsg','ok','Đang xác nhận...');
+  try{
+    const r=await call('xacNhanDon',S.user.ten,S.pin,chon.map(o=>o.key));
+    S.xn=r.cho; S.xnChon=new Set(); locChoXN(); veChoXN(); veGanDay(r.ganDay);
+    msg('xnMsg','ok',`Đã xác nhận ${r.ok} đơn.`+(r.daCo?` ${r.daCo} đơn đã được xác nhận trước đó.`:'')+(r.mat?` ${r.mat} đơn không còn trên sheet (đã bị xóa/sửa).`:''));
+  }catch(e){ msg('xnMsg','err',e.message||e); capNhatNutXN(); }
+}
 function veGanDay(ds){
   S.ganDay=ds||[];
   const ad=S.user&&S.user.vaiTro==='ADMIN';
   $('ganDayTitle').textContent=ad?'30 đơn mới nhất (mọi người nhập)':'10 đơn bạn nhập gần nhất';
   $('xuatCard').classList.toggle('hidden',!ad); if(ad) chuanBiXuat();
+  $('xnCard').classList.toggle('hidden',!ad); if(ad && !S.xnTai) taiChoXN();
   $('ganDayHint').textContent=ad?'Sale Admin sửa/xóa được mọi đơn NPP chưa xác nhận.':'NVKD sửa/xóa được đơn mình nhập trong ngày nhập, khi NPP chưa xác nhận. Qua ngày: liên hệ Sale Admin.';
   $('tGanDay').innerHTML = S.ganDay.length ? S.ganDay.map(d=>`<tr><td>${d.ngay}${ad?`<br><span class="hint">${d.nguoiNhap}</span>`:''}</td><td>${d.npp}<br><span class="hint">${d.c2} · ${d.moiCu}${d.maDA?' · '+d.maDA:''}</span></td><td class="num">${fmt(d.giaTri)}</td><td>${d.xacNhan==='YES'?'✔':'—'}</td><td>${d.suaDuoc?`<button class="link" onclick="moSua('${d.key}')">Sửa</button>`:`<span class="hint" title="${(d.lyDoKhoa||'').replace(/"/g,'')}">🔒</span>`}</td></tr>`).join('')
     : '<tr><td colspan="5" class="hint">Chưa có đơn</td></tr>';
@@ -1200,6 +1255,8 @@ const DEMO_API = {
     tk:{'0987654321':{don:3,dt:450e6,cuoi:'2026-12-18',da:2,daMo:1}} }),
   luuNhaThau: p => ({status:'OK',moi:!p.sdtCu,nt:{sdt:p.sdt,ten:p.tenNT,loai:p.phanLoai,tinh:p.tinh,quan:p.quan,nvkd:'DUY THANH',mst:p.mst,diaChi:p.diaChi,dauMoi:p.dauMoi,chucVu:p.chucVu},daChuyen:0}),
   luuDuAn: p => ({status:'OK',ma:p.ma||'DA261220-130000',moi:!p.ma,ntMoi:null}),
+  getChoXacNhan: () => [{key:'1|a',ngay:'20/12/2026',nvkd:'DUC THINH',npp:'NPP A',tinh:'DONG NAI',ten:'Hùng sắt',giaTri:18500000,nguoiNhap:'DUC THINH',nhap:'20/12 10:00'},{key:'2|b',ngay:'21/12/2026',nvkd:'VIET KHANG',npp:'NPP B',tinh:'CAN THO',ten:'Anh Tư (Nhà thầu/Thợ)',giaTri:5000000,nguoiNhap:'VIET KHANG',nhap:'21/12 09:00'}],
+  xacNhanDon: (t,p,k) => ({ok:k.length,daCo:0,mat:0,cho:[],ganDay:[]}),
   xuatSellOut: () => ({header:['NGAY','NVKD','NPP','GIA TRI'], ngayCot:[0], rows:[['2026-12-01','DUY THANH','NPP A',12500000]], tong:12500000}),
   getTonKho: (t,p,k) => ({nhom:k, ngay:'17/12/2026', capNhat:'19/12/2026 14:30', rows: k==='PK'?[['PPR','TP-EP-PR-EB90xD20','Co 90 độ PPR D20 PN25','TP-EP-PR-0023','TP-EP-PR-EB90xD20','Cái',23092,0,498.8],['uPVC','TP-PV-CO-D60','Co 90 độ uPVC D60 PN12','TP-PV-0101','TP-PV-CO-D60','Cái',0,0,0]]:[['HDPE','D110x6.6x6m','Ống nhựa HDPE D110mm x 6.6mm PN10','TO-PE-IS-0101','TO-PE-IS-D110x6.6x6m','Ống',320,1920,4108.8],['HDPE','D20x2.0x100m','Ống nhựa HDPE D20mm x 2.0mm x 100m','TO-PE-IS-0043','TO-PE-IS-D20x2.0x100m','Cuộn',500,500,55]]}),
   getSellOut: () => ({ homNay:'2026-12-19', npp:[['DUC MINH(MIHU)','DUC THINH','MIEN DONG','DONG NAI'],['HUNG THINH','DUY THANH','TAY NGUYEN','DAKNONG'],['QUOC TAI','VINH PHUC','MIEN TAY','TIEN GIANG']],
