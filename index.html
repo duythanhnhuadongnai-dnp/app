@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v30';
+window.APP_VER = 'v31';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -701,8 +701,9 @@ async function vaoForm(ten, tok){
     $('fNvkd').innerHTML = (d.user.vaiTro!=='NVKD'?'<option value="">Tất cả</option>':'') + d.nvkdList.map(n=>`<option>${n}</option>`).join('');
     $('fNvkd').disabled = d.user.vaiTro==='NVKD';
     veDsNT(); locNPP(); chonLoai('C2'); veGanDay(d.ganDay);
-    const THU_TU={BLD:['DB','CR','PL','DA','NT','DT','TK'], ADMIN:['DB','CR','PL','DA','NT','TK','DT','Nhap'], NVKD:['Nhap','CR','PL','DA','NT','TK','DT']};
+    const THU_TU={BLD:['DB','CR','PL','DA','NT','DT','TK'], ADMIN:['DB','CR','PL','DA','NT','TK','DT','Nhap'], NVKD:['Nhap','CR','PL','DA','NT','DB','TK','DT']};
     const tt=THU_TU[d.user.vaiTro]||THU_TU.NVKD;
+    const nv=d.user.vaiTro==='NVKD'; $('tbDB').textContent=nv?'Sell Out':'Dashboard'; $('dbSI').classList.toggle('hidden',nv); $('dbSO').classList.toggle('hidden',nv);
     S.tt=['HN'].concat(tt); S.nhomTab={};
     $('bNav').classList.remove('hidden'); document.body.classList.add('coNav');
     Object.keys(NHOM).forEach(g=>$('bNav'+g).classList.toggle('hidden',!NHOM[g].some(tabDuoc)));
@@ -1790,7 +1791,7 @@ function moTab(t){
   if(t==='CR' && !S.cr) taiCR();
   document.body.classList.toggle('wide',t==='DB');
   if(t==='DT' && !S.dt) taiDT(false);
-  if(t==='DB'){ if(!S.db) taiDB(); else kiemTraLamMoi(); }
+  if(t==='DB'){ if(S.user&&S.user.vaiTro==='NVKD'){ if($('dbPaneSO').classList.contains('hidden')) moDB('SO'); else kiemTraLamMoi(); } else if(!S.db) taiDB(); else kiemTraLamMoi(); }
 }
 async function taiDB(){
   hideMsg('dbMsg'); $('dbInfo').textContent='Đang tải dashboard...';
@@ -1966,6 +1967,11 @@ function veSO(){
     ${the('C2/Đại lý có đơn',fmt(A.c2),A.c2,B.c2)}${the('C2/Đại lý mới',fmt(A.moi),A.moi,B.moi)}${the('Nhà thầu/Thợ có đơn',fmt(A.nt),A.nt,B.nt)}${the('Nhà thầu/Thợ mới',fmt(A.ntMoi),A.ntMoi,B.ntMoi)}
   </div>
   <div class="card soSec"><h3>Xu hướng Sell Out 12 tháng (tỷ)</h3>${svg}</div>
+  <div class="card soSec"><h3>Sell Out theo tỉnh – T${tenThang(m)}</h3>
+    ${(()=>{ const g={}; dsM.forEach(o=>{ const t=o[4]||'(chưa rõ)', r=g[t]=g[t]||{t,kv:o[3],so:0,nt:0,kh:new Set()}; r.so+=o[7]; if(laNT(o)) r.nt+=o[7]; r.kh.add(laNT(o)?kNT(o):k2(o)); });
+       const gp={}; dsP.forEach(o=>{ const t=o[4]||'(chưa rõ)'; gp[t]=(gp[t]||0)+o[7]; });
+       return bang([['#'],['Tỉnh'],['Khu vực'],['Sell Out','num'],['Tháng trước','num'],['Trong đó NT/Thợ','num'],['Khách có đơn','num']], Object.values(g).sort((a,b)=>b.so-a.so).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.t)}</td><td>${esc(r.kv||'')}</td><td class="num">${ty3(r.so)}</td><td class="num">${ty3(gp[r.t]||0)}</td><td class="num">${ty3(r.nt)}</td><td class="num">${r.kh.size}</td></tr>`)); })()}
+    <div class="hint">Đơn vị: tỷ đồng. Xếp từ cao đến thấp.</div></div>
   <div class="card soSec"><h3>Sell Out theo NPP – T${tenThang(m)}</h3>
     ${bang([['#'],['NPP'],['NVKD'],['Sell Out','num'],['Trong đó NT/Thợ','num'],['Sell In','num'],['SO/SI','num'],['C2/Đại lý có đơn','num']], rNpp.map((r,i)=>`<tr><td>${i+1}</td><td>${r.n}</td><td>${r.nvkd}</td><td class="num">${ty3(r.so)}</td><td class="num">${ty3(r.soNT)}</td><td class="num">${ty3(r.si)}</td><td class="num">${pc(r.tl)}</td><td class="num">${r.c2}</td></tr>`))}
     <div class="hint">SO/SI = Sell Out ÷ Sell In trong tháng (Sell In chỉ tính giao dịch PT131HO, trước VAT). Dòng "TRỰC TIẾP DNP" là Nhà thầu/Thợ mua thẳng công ty, không tính SO/SI.</div></div>
