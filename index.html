@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v28';
+window.APP_VER = 'v29';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -51,6 +51,11 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   .top{display:flex;justify-content:space-between;align-items:center}
   .link{background:none;color:var(--blue);width:auto;padding:0;margin:0;font-size:13px;font-weight:400}
   .tabs{display:flex;gap:6px;margin-bottom:12px}
+  #xnBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;margin-bottom:10px;background:#eef3fb;font-size:13.5px}
+  #xnBar.dang{background:#fff1dc;border:1px solid #f0b35b;color:#7a4a00;font-weight:600}
+  #xnBar select{width:auto;flex:1;min-width:150px;padding:7px;margin:0}
+  #xnBar button{width:auto;margin:0;padding:7px 14px;font-size:13.5px}
+  #xnBar.hidden{display:none}
   .tabs button{margin:0;padding:10px;font-size:14px;background:#e6ebf2;color:var(--txt)}
   .tabs button.on{background:var(--blue);color:#fff}
   .stats{display:flex;gap:10px;margin-top:12px}
@@ -155,6 +160,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   <button class="link hidden" id="btnOut" onclick="dangXuat()">Đăng xuất</button>
 </header>
 <main>
+<div id="xnBar" class="hidden"><span id="xnNhan">Xem màn hình NVKD:</span><select id="xnSel" onchange="doiXemNhu(this.value)"></select><button id="xnThoat" class="hidden" onclick="doiXemNhu('')">Thoát</button></div>
 
 <!-- ĐĂNG NHẬP -->
 <div class="card" id="pLogin">
@@ -574,8 +580,10 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 /* APP (PWA): window.API_URL được gán trong bản app → gọi server qua mạng. Trong Apps Script → google.script.run */
 const APP = typeof window.API_URL === 'string' && window.API_URL.length > 0;
 const DEMO = !APP && (typeof google === 'undefined' || !google.script);
+const HAM_GHI = ['luuDon','xoaDon','luuDuAn','luuNhaThau','xacNhanDon','luuKhachPL','luuGapPL','duyetRotPL','themKeHoach','suaKeHoach','luuHoSoCRM','luuChamSoc','dongPhanAnh'];
 function call(fn, ...args){
   return new Promise((ok, fail) => {
+    if (S.user && S.user.xemNhu && HAM_GHI.includes(fn)) return fail(new Error('Đang xem màn hình của '+S.user.ten+' (chỉ xem) – không nhập/sửa được. Bấm "Thoát" để về tài khoản Admin.'));
     const loi = e => { if (String(e && e.message || e).indexOf('PHIEN_HET_HAN') >= 0 && S.user && fn!=='dangNhap') { xoaPhien(); veTrangDangNhap('Phiên đăng nhập đã hết hạn hoặc mật khẩu đã thay đổi. Vui lòng đăng nhập lại.'); return; } fail(e); };
     if (APP) return fetch(window.API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}) })
       .then(r => r.json()).then(j => j.ok ? ok(j.data) : loi(new Error(j.err)))
@@ -649,9 +657,10 @@ async function vaoForm(ten, tok){
   try{
     const d = await call('dangNhap', ten, tok);
     const pin=tok;
-    S = { ...d, nt:d.nt||[], tinhs:d.tinhs||[], pin, dt:null, db:false, tk:{}, so:null, nb:null, loai:'C2', kenh:'NPP' };
+    S = { ...d, dn:ten, nt:d.nt||[], tinhs:d.tinhs||[], pin, dt:null, db:false, tk:{}, so:null, nb:null, loai:'C2', kenh:'NPP' };
     const VT={ADMIN:'Sale admin',BLD:'BLĐ',NVKD:'NVKD'};
     $('who').textContent = `${d.user.ten} · ${VT[d.user.vaiTro]||d.user.vaiTro}`;
+    veXemNhu(d);
     $('pLogin').classList.add('hidden'); $('pDoiMK').classList.add('hidden'); $('pForm').classList.remove('hidden'); $('btnOut').classList.remove('hidden');
     $('fNgay').value = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
     $('fNgay').max = $('fNgay').value;
@@ -669,6 +678,23 @@ async function vaoForm(ten, tok){
     msg('lMsg','err', String(e.message||e).replace('PHIEN_HET_HAN: ',''));
   }
 }
+/* ---------- Admin xem màn hình NVKD (chỉ xem) ---------- */
+function veXemNhu(d){
+  const b=$('xnBar');
+  if(!d.dsXem){ b.className='hidden'; return; }
+  const dang=d.user.xemNhu?d.user.ten:'';
+  $('xnSel').innerHTML='<option value="">— Màn hình của tôi (Admin) —</option>'+d.dsXem.map(n=>`<option${n===dang?' selected':''}>${n}</option>`).join('');
+  b.className=dang?'dang':'';
+  $('xnNhan').textContent=dang?'👁 Đang xem như NVKD (chỉ xem):':'Xem màn hình NVKD:';
+  $('xnThoat').classList.toggle('hidden',!dang);
+  if(dang) $('who').textContent=`${d.user.ten} · NVKD (Admin ${d.user.xemNhu} đang xem)`;
+}
+async function doiXemNhu(nv){
+  $('xnSel').disabled=true;
+  try{ await call('datXemNhu', S.user.ten, S.pin, nv); S.pl=null; await vaoForm(S.dn, S.pin); window.scrollTo(0,0); }
+  catch(e){ alert(e.message||e); veXemNhu(S); }
+  $('xnSel').disabled=false;
+}
 async function dangXuat(){
   try{ if(S.user) await call('dangXuatPhien', S.user.ten, S.pin); }catch(e){}
   veTrangDangNhap('Bạn đã đăng xuất.', 'ok');
@@ -676,7 +702,8 @@ async function dangXuat(){
 /* Quay về trang đăng nhập ngay trong form (không tải lại trang – tải lại trong ứng dụng web Google dễ bị trắng trang) */
 function veTrangDangNhap(thongBao, kieu){
   xoaPhien();
-  const ten=S.user?S.user.ten:(S.doi?S.doi.ten:'');
+  const ten=S.dn||(S.user?S.user.ten:(S.doi?S.doi.ten:''));
+  $('xnBar').className='hidden';
   S={ doi:null, user:null, pin:'', npps:[], c2:{}, nvkdList:[], nt:[], tinhs:[], loai:'C2', kenh:'NPP' };
   ['pForm','pDoiMK','btnOut'].forEach(id=>$(id).classList.add('hidden'));
   $('pLogin').classList.remove('hidden');
@@ -1900,7 +1927,8 @@ const DEMO_API = {
   dangNhapMK: (t,mk) => { if(mk==='sai') throw new Error('Sai tên hoặc mật khẩu (còn 4 lần thử).'); return mk==='1234'?{doiMK:true,tokDoi:'x'}:{tok:'demo-tok'}; },
   doiMatKhau: () => ({tok:'demo-tok'}),
   dangXuatPhien: () => true,
-  dangNhap: (t) => ({ user:{ten:t,vaiTro:t==='SALE ADMIN'?'ADMIN':(t==='GIAM DOC'?'BLD':'NVKD')},
+  datXemNhu: (t,k,nv) => { window.__xn=nv; return true; },
+  dangNhap: (t) => ({ user: (t==='SALE ADMIN'&&window.__xn)?{ten:window.__xn,vaiTro:'NVKD',xemNhu:t}:{ten:t,vaiTro:t==='SALE ADMIN'?'ADMIN':(t==='GIAM DOC'?'BLD':'NVKD')}, dsXem: t==='SALE ADMIN'?['DUC THINH','DUY THANH','VIET KHANG']:null,
     nvkdList:['DUC THINH','DUY THANH'],
     npps:[{npp:'DUC MINH(MIHU)',kv:'MIEN DONG',tinh:'DONG NAI',nvkd:'DUC THINH'},{npp:'HUNG THINH',kv:'TAY NGUYEN',tinh:'DAKNONG',nvkd:'DUY THANH'}],
     c2:{'DUC MINH(MIHU)':[{ten:'Bốn Lâm',quan:'Xuân Lộc'},{ten:'Nam Thảo',quan:'Biên Hòa'}],'HUNG THINH':[{ten:'Lực Hậu',quan:'Tuy Đức'}]},
