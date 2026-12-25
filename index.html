@@ -14,7 +14,9 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v31';
+window.APP_VER = 'v32';
+window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
+window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -707,7 +709,7 @@ async function vaoForm(ten, tok){
     S.tt=['HN'].concat(tt); S.nhomTab={};
     $('bNav').classList.remove('hidden'); document.body.classList.add('coNav');
     Object.keys(NHOM).forEach(g=>$('bNav'+g).classList.toggle('hidden',!NHOM[g].some(tabDuoc)));
-    moTab('HN');
+    moTab('HN'); moTheoLink(); setTimeout(()=>dangKyTB(false),2500);
     taiDA(); if(!S.pl) taiPL(); setTimeout(()=>{ if(S.user&&!S.cr) taiCR(); if(S.user&&S.user.vaiTro==='ADMIN'&&!S.xnTai) taiChoXN(); if(S.user&&!S.dt) taiDT(false); },800);
   }catch(e){
     xoaPhien(); $('pForm').classList.add('hidden'); $('pLogin').classList.remove('hidden');
@@ -747,6 +749,37 @@ function chonNhom(g){ const ds=NHOM[g].filter(tabDuoc); if(!ds.length) return; c
 function demNav(){ if(!S.user) return; const so=id=>Number(($(id)||{}).textContent)||0;
   $('bDemKH').textContent=(so('crDem')+so('plDemViec'))||''; $('bDemDON').textContent=(so('daDem')+(S.user.vaiTro==='ADMIN'&&Array.isArray(S.xn)?S.xn.length:0))||''; }
 
+/* ---------- THÔNG BÁO ĐẨY (chỉ trong app cài trên máy) ---------- */
+const laIOS=/iphone|ipad|ipod/i.test(navigator.userAgent), laAppCai=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const tbCoThe=()=>APP&&!!window.FB_CFG&&'serviceWorker' in navigator&&'Notification' in window&&'PushManager' in window;
+function moTheoLink(){ const h=(location.hash||'').slice(1); if(h&&tabDuoc(h)){ moTab(h); history.replaceState(null,'',location.pathname); } }
+window.addEventListener('hashchange',()=>{ if(S.user) moTheoLink(); });
+function tbThe(){
+  if(!APP||!window.FB_CFG) return '';
+  if(laIOS&&!laAppCai()) return `<div class="card hnThe xanh"><b>🔔 Muốn nhận thông báo trên iPhone?</b><div class="hnDong">Mở trang này bằng <b>Safari</b> → nút Chia sẻ → <b>Thêm vào Màn hình chính</b>, rồi mở app từ biểu tượng DNP (cần iOS 16.4 trở lên).</div></div>`;
+  if(!tbCoThe()) return '';
+  if(Notification.permission==='denied') return `<div class="card hnThe"><b>🔔 Thông báo đang bị chặn</b><div class="hnDong">Vào Cài đặt điện thoại → Thông báo → DNP Bán hàng → bật Cho phép.</div></div>`;
+  if(Notification.permission!=='granted') return hnThe('xanh','🔔 Bật thông báo trên điện thoại','','Nhận tin việc cần làm 7h30 sáng, đơn mới, đề xuất rớt, dự án sắp cấp vật tư.','Bấm để bật',"dangKyTB(true)");
+  return '';
+}
+function taiFB(){
+  if(window.firebase&&firebase.messaging) return Promise.resolve();
+  const v='10.12.2', nap=u=>new Promise((ok,loi)=>{ const x=document.createElement('script'); x.src=u; x.onload=ok; x.onerror=()=>loi(new Error('Không tải được Firebase')); document.head.appendChild(x); });
+  return nap(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`).then(()=>nap(`https://www.gstatic.com/firebasejs/${v}/firebase-messaging-compat.js`));
+}
+async function dangKyTB(hoi){
+  if(!tbCoThe()||!S.user) return;
+  try{
+    if(Notification.permission!=='granted'){ if(!hoi) return; const q=await Notification.requestPermission(); if(q!=='granted'){ veHN(); return; } }
+    await taiFB(); if(!firebase.apps.length) firebase.initializeApp(window.FB_CFG);
+    const reg=await navigator.serviceWorker.ready, msg=firebase.messaging();
+    const token=await msg.getToken({vapidKey:window.FB_VAPID, serviceWorkerRegistration:reg});
+    if(token&&(hoi||token!==store.get('so_fcm'))){ await call('luuThietBi',S.user.ten,S.pin,token,laIOS?'iPhone':/android/i.test(navigator.userAgent)?'Android':'Máy tính'); store.set('so_fcm',token); }
+    if(!S.tbNghe){ S.tbNghe=true; msg.onMessage(p=>{ const n=p.notification||{}; reg.showNotification(n.title||'DNP Bán hàng',{body:n.body||'',icon:'icon-192.png',data:p.fcmOptions||{}}); try{ taiPL(); taiDA(); }catch(e){} }); }
+    if(hoi){ veHN(); alert('Đã bật thông báo trên máy này.'); }
+  }catch(e){ if(hoi) alert('Chưa bật được thông báo: '+(e.message||e)); }
+}
+
 /* ---------- HÔM NAY: gom việc cần làm từ mọi tab ---------- */
 function hnThe(mau,tieuDe,so,dong,nut,go){ return `<div class="card hnThe ${mau}" onclick="${go}"><div class="top"><b>${tieuDe}</b>${so!==''?`<span class="hnSo">${so}</span>`:''}</div>${dong?`<div class="hnDong">${dong}</div>`:''}<div class="hnNut">${nut} ›</div></div>`; }
 function veHN(){
@@ -776,6 +809,7 @@ function veHN(){
     const tg={}; S.pl.ds.forEach(k=>{ if(k.loai==='NPP'&&k.nppHT&&k.tg) tg[k.nppHT]=k.tg*1e9/12; });
     const yeu=S.dt.rows.filter(r=>r.nam===nam&&tg[r.npp]).map(r=>({npp:r.npp,kv:r.kv,nvkd:r.nvkd,pt:(r.m[th]||0)/(tg[r.npp]*tl)})).filter(x=>x.pt<0.5).sort((a,b)=>a.kv.localeCompare(b.kv)||a.pt-b.pt);
     if(yeu.length) the.push(hnThe('do','NPP dưới 50% target tháng (theo tiến độ ngày)',yeu.length,ds3(yeu,x=>`${esc(x.kv)} · <b>${esc(x.npp)}</b> đạt ${Math.round(x.pt*100)}% · ${esc(x.nvkd)}`),'Mở Doanh thu NPP',"moTab('DT')")); }
+  const tb=tbThe(); if(tb) the.unshift(tb);
   const dangTai=!S.pl||!S.cr||!S.da;
   $('hnBox').innerHTML=`<div class="hnChao">Chào ${esc(S.user.ten)} · ${thu}, ${ngayVN(iso)}</div>`+(the.join('')||(dangTai?'<div class="card hnTrong">Đang tải việc hôm nay...</div>':'<div class="card hnTrong">✔ Hôm nay không có việc nào đến hạn.</div>'))
     +(vt!=='BLD'?`<div class="row" style="gap:8px">${tabDuoc('Nhap')?`<button onclick="moTab('Nhap')">+ Nhập đơn Sell Out</button>`:''}<button class="sec" onclick="moTab('CR')">Ghi nhận gặp khách</button></div>`:'');
@@ -2001,6 +2035,7 @@ const DEMO_API = {
     ke:[{ma:'K1',khoa:'NPP:hung thinh',nhom:'NPP',ten:'HUNG THINH',nvkd:'DUY THANH',ngay:'2026-12-24',viec:'Thăm định kỳ',ly:'',nl:'DUY THANH',tt:'KE HOACH'}],
     homNay:'2026-12-25', denNgay:'2026-12-24', vaiTro: t==='SALE ADMIN'?'ADMIN':(t==='GIAM DOC'?'BLD':'NVKD'), nguoi:['DUY THANH','DUC THINH'], md:['Thăm định kỳ','Khác'], pa:['Giao hàng','Khác'],
     loi:{NPP:['lienHe','sdt','sinhNhat'],C2:['lienHe','sdt'],NT:['lienHe','sdt']}, tenTruong:{lienHe:'người liên hệ',sdt:'SĐT',sinhNhat:'sinh nhật'} }),
+  luuThietBi: () => true,
   getDanhSachNguoiDung: () => ['SALE ADMIN','GIAM DOC','DUC THINH','DUY THANH'],
   getDuAn: () => ({ homNay:'2026-12-20', baoTruoc:14, vaiTro:'NVKD', don:{'0912345678':{ngay:'2026-12-17',giaTri:18e6}}, ds:[
     {ma:'DA261201-090000',ngayTao:'2026-12-01',nvkd:'DUY THANH',sdt:'0912345678',tenNT:'Anh Tuấn thợ nước',loaiNT:'THO',tinh:'DONG NAI',quan:'Biên Hòa',kv:'MIEN DONG',congTrinh:'Nhà phố ông Hùng',diaChi:'KP3, Tân Phong',loaiCT:'Nhà ở / Nhà phố',giaTri:60e6,nhomSP:'uPVC, Phụ kiện',giaiDoan:'Xây thô',ngayDK:'2026-12-15',trangThai:'DANG THEO DOI',ghiChu:'Chủ nhà quyết định',lyDo:''},
