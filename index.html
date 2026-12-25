@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v29';
+window.APP_VER = 'v30';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 
@@ -51,6 +51,26 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   .top{display:flex;justify-content:space-between;align-items:center}
   .link{background:none;color:var(--blue);width:auto;padding:0;margin:0;font-size:13px;font-weight:400}
   .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .dem{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--err);color:#fff;font-size:11px;line-height:18px;margin-left:4px;text-align:center;font-weight:600}
+  .dem:empty{display:none}
+  .tabs.hidden{display:none}
+  .tabs.nhom button{flex:1}
+  #bNav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #dfe4ea;display:flex;z-index:60;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+  #bNav.hidden{display:none}
+  #bNav button{flex:1;margin:0;border-radius:0;background:none;color:#6b7684;font-size:11.5px;font-weight:600;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;width:auto}
+  #bNav button svg{width:23px;height:23px}
+  #bNav button.on{color:var(--blue)}
+  #bNav button.hidden{display:none}
+  #bNav .dem{position:absolute;top:3px;left:calc(50% + 5px);margin:0}
+  body.coNav main{padding-bottom:86px}
+  .hnChao{font-size:15px;font-weight:600;margin:2px 0 10px}
+  .hnThe{cursor:pointer;padding:14px 16px;margin-bottom:10px;border-left:4px solid var(--blue)}
+  .hnThe.do{border-left-color:var(--err)}.hnThe.cam{border-left-color:#e08a00}.hnThe.xanh{border-left-color:var(--ok)}
+  .hnSo{font-size:20px;font-weight:700;color:var(--blue)}
+  .hnThe.do .hnSo{color:var(--err)}.hnThe.cam .hnSo{color:#b25e00}
+  .hnDong{font-size:13px;color:#44505f;margin-top:6px;line-height:1.5}
+  .hnNut{font-size:13px;color:var(--blue);margin-top:8px;font-weight:600}
+  .hnTrong{text-align:center;color:#6b7684;padding:22px 10px}
   #xnBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;margin-bottom:10px;background:#eef3fb;font-size:13.5px}
   #xnBar.dang{background:#fff1dc;border:1px solid #f0b35b;color:#7a4a00;font-weight:600}
   #xnBar select{width:auto;flex:1;min-width:150px;padding:7px;margin:0}
@@ -157,7 +177,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 <body>
 <header class="top">
   <div class="brand"><img src="data:image/png;base64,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" alt="DNP"><div><h1>Kênh NPP – Nhựa Đồng Nai</h1><small id="who">Hệ thống bán hàng</small></div></div>
-  <button class="link hidden" id="btnOut" onclick="dangXuat()">Đăng xuất</button>
+  <div style="display:flex;gap:14px;align-items:center"><button class="link hidden" id="btnXem" onclick="moXem()">Xem NVKD</button><button class="link hidden" id="btnOut" onclick="dangXuat()">Đăng xuất</button></div>
 </header>
 <main>
 <div id="xnBar" class="hidden"><span id="xnNhan">Xem màn hình NVKD:</span><select id="xnSel" onchange="doiXemNhu(this.value)"></select><button id="xnThoat" class="hidden" onclick="doiXemNhu('')">Thoát</button></div>
@@ -189,16 +209,18 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 
 <!-- FORM -->
 <div class="hidden" id="pForm">
-  <div class="tabs">
-    <button id="tbNhap" class="on" onclick="moTab('Nhap')">Đơn hàng Sell Out</button>
+  <div class="tabs nhom">
+    <button id="tbHN" class="hidden" onclick="moTab('HN')">Hôm nay</button>
+    <button id="tbNhap" class="on" onclick="moTab('Nhap')">Sell Out</button>
     <button id="tbDT" onclick="moTab('DT')">Doanh thu NPP</button>
     <button id="tbDB" class="hidden" onclick="moTab('DB')">Dashboard</button>
     <button id="tbTK" onclick="moTab('TK')">Tồn kho</button>
     <button id="tbDA" onclick="moTab('DA')">Dự án<span class="dem" id="daDem"></span></button>
-    <button id="tbNT" onclick="moTab('NT')">Thầu/Thợ</button>
-    <button id="tbCR" onclick="moTab('CR')">CRM<span class="dem" id="crDem"></span></button>
-    <button id="tbPL" onclick="moTab('PL')">Pipeline<span class="dem" id="plDemViec"></span></button>
+    <button id="tbNT" onclick="moTab('NT')">Danh bạ Thầu/Thợ</button>
+    <button id="tbCR" onclick="moTab('CR')">Hồ sơ khách<span class="dem" id="crDem"></span></button>
+    <button id="tbPL" onclick="moTab('PL')">Khách đang mở<span class="dem" id="plDemViec"></span></button>
   </div>
+  <div id="tabHN" class="hidden"><div id="hnBox"></div></div>
   <div id="tabNhap">
   <div class="daBan hidden" id="daBanNhap" onclick="moTab('DA')"></div>
   <div class="card">
@@ -445,7 +467,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   <div id="tabPL" class="hidden">
     <div class="segRow">
       <div class="seg"><button id="plSVIEC" class="on" onclick="plSeg('VIEC')">Việc của tôi</button><button id="plSKH" onclick="plSeg('KH')">Khách hàng</button><button id="plSTQ" class="hidden" onclick="plSeg('TQ')">Tổng quan<span class="dem" id="plDemRot"></span></button></div>
-      <button class="sec plBtnS" onclick="plMoKhach()">+ Thêm khách</button>
+      <button class="sec plBtnS" id="btnPlThem" onclick="plMoKhach()">+ Thêm khách</button>
       <button class="link" onclick="taiPL()">Tải lại</button>
     </div>
     <div class="msg" id="plMsg"></div>
@@ -521,7 +543,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
           <div id="plfNvBox"><label>NVKD</label><select id="plfNv" onchange="veKhPL()"></select></div>
         </div>
         <div class="row">
-          <div><label>Trạng thái</label><select id="plfTT" onchange="veKhPL()"><option value="DANG">Đang theo đuổi</option><option value="CHO DUYET ROT">Chờ duyệt rớt</option><option value="ROT">Đã rớt</option><option value="">Tất cả</option></select></div>
+          <div><label>Trạng thái</label><select id="plfTT" onchange="veKhPL()"><option value="DANG">Đang theo đuổi</option><option value="CHO DUYET ROT">Chờ duyệt rớt</option><option value="ROT">Đã rớt</option><option value="">Tất cả</option></select><label class="chkL" style="margin-top:6px;font-weight:400"><input type="checkbox" id="plfXong" onchange="veKhPL()">Hiện cả khách đã có đơn</label></div>
           <div><label>Tìm</label><input id="plfQ" type="search" placeholder="Tên, SĐT, huyện..." oninput="veKhPL()"></div>
         </div>
         <div class="hint" id="plfInfo"></div>
@@ -574,6 +596,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   </div>
 </div>
 </main>
+<nav id="bNav" class="hidden"><button id="bNavHN" data-g="HN" onclick="chonNhom('HN')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Hôm nay</span><span class="dem" id="bDemHN"></span></button><button id="bNavKH" data-g="KH" onclick="chonNhom('KH')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.8 3.1 2.5 3.5 5.2"/></svg><span>Khách hàng</span><span class="dem" id="bDemKH"></span></button><button id="bNavDON" data-g="DON" onclick="chonNhom('DON')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Nhập đơn</span><span class="dem" id="bDemDON"></span></button><button id="bNavBC" data-g="BC" onclick="chonNhom('BC')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Báo cáo</span><span class="dem" id="bDemBC"></span></button></nav>
 
 <script>
 /* ---------- Kết nối server (có chế độ DEMO khi xem ngoài Apps Script) ---------- */
@@ -598,12 +621,23 @@ const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null}
                 set(k,v){ try{localStorage.setItem(k,v)}catch(e){} },
                 del(k){ try{localStorage.removeItem(k)}catch(e){} } };
 const fmt = n => Number(n||0).toLocaleString('vi-VN');
+const tienVN = n => { n=Number(n)||0; const a=Math.abs(n); return a>=1e9?(n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ':a>=1e6?(n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr':fmt(n)+' đ'; };
 const norm = s => String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
 function msg(id, cls, text){ const m=$(id); m.className='msg '+cls; m.textContent=text; }
 function hideMsg(id){ $(id).className='msg'; }
 
 /* ---------- Đăng nhập ---------- */
+const APP_LINK='https://duythanhnhuadongnai-dnp.github.io/app/', NGAY_TAT='2027-01-05';
+function baoLinkCu(){
+  if(APP||DEMO) return false;
+  const h=new Date(), iso=`${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,'0')}-${String(h.getDate()).padStart(2,'0')}`;
+  if(iso>=NGAY_TAT){ document.querySelector('main').innerHTML=`<div class="card" style="text-align:center;padding:28px 18px"><b style="font-size:18px">Link này đã ngừng sử dụng từ 05/01/2027</b><p class="hint" style="font-size:14px;margin:12px 0 18px">Vui lòng dùng ứng dụng DNP Bán hàng trên điện thoại hoặc máy tính.</p><a href="${APP_LINK}" target="_blank" rel="noopener" style="display:inline-block;padding:13px 22px;background:var(--blue);color:#fff;border-radius:8px;font-weight:600;text-decoration:none">Mở ứng dụng DNP Bán hàng</a><p class="hint" style="margin-top:14px">Điện thoại: mở link → menu trình duyệt → “Thêm vào Màn hình chính”.</p></div>`; return true; }
+  const d=document.createElement('div'); d.className='msg warn'; d.style.margin='0 0 10px';
+  d.innerHTML=`Link này ngừng sử dụng từ <b>05/01/2027</b>. Hãy cài ứng dụng: <a href="${APP_LINK}" target="_blank" rel="noopener">${APP_LINK}</a>`;
+  document.querySelector('main').prepend(d); return false;
+}
 async function init(){
+  if(baoLinkCu()) return;
   const ds = await call('getDanhSachNguoiDung');
   $('lTen').innerHTML = '<option value="">— Chọn tên —</option>' + ds.map(t=>`<option>${t}</option>`).join('');
   store.del('so_pin');   // bỏ PIN lưu từ bản cũ
@@ -668,23 +702,25 @@ async function vaoForm(ten, tok){
     $('fNvkd').disabled = d.user.vaiTro==='NVKD';
     veDsNT(); locNPP(); chonLoai('C2'); veGanDay(d.ganDay);
     const THU_TU={BLD:['DB','CR','PL','DA','NT','DT','TK'], ADMIN:['DB','CR','PL','DA','NT','TK','DT','Nhap'], NVKD:['Nhap','CR','PL','DA','NT','TK','DT']};
-    const tt=THU_TU[d.user.vaiTro]||THU_TU.NVKD, bar=document.querySelector('.tabs');
-    ['Nhap','DT','DB','TK','DA','NT','PL','CR'].forEach(x=>$('tb'+x).classList.toggle('hidden',!tt.includes(x)));
-    tt.forEach(x=>bar.appendChild($('tb'+x)));
-    moTab(tt[0]);
-    taiDA(); if(!S.pl) taiPL(); setTimeout(()=>{ if(S.user&&!S.cr) taiCR(); },1500);
+    const tt=THU_TU[d.user.vaiTro]||THU_TU.NVKD;
+    S.tt=['HN'].concat(tt); S.nhomTab={};
+    $('bNav').classList.remove('hidden'); document.body.classList.add('coNav');
+    Object.keys(NHOM).forEach(g=>$('bNav'+g).classList.toggle('hidden',!NHOM[g].some(tabDuoc)));
+    moTab('HN');
+    taiDA(); if(!S.pl) taiPL(); setTimeout(()=>{ if(S.user&&!S.cr) taiCR(); if(S.user&&S.user.vaiTro==='ADMIN'&&!S.xnTai) taiChoXN(); if(S.user&&!S.dt) taiDT(false); },800);
   }catch(e){
     xoaPhien(); $('pForm').classList.add('hidden'); $('pLogin').classList.remove('hidden');
     msg('lMsg','err', String(e.message||e).replace('PHIEN_HET_HAN: ',''));
   }
 }
 /* ---------- Admin xem màn hình NVKD (chỉ xem) ---------- */
+function moXem(){ S.xemMo=!S.xemMo; const b=$('xnBar'); if(!b.classList.contains('dang')) b.className=S.xemMo?'':'hidden'; }
 function veXemNhu(d){
   const b=$('xnBar');
   if(!d.dsXem){ b.className='hidden'; return; }
   const dang=d.user.xemNhu?d.user.ten:'';
   $('xnSel').innerHTML='<option value="">— Màn hình của tôi (Admin) —</option>'+d.dsXem.map(n=>`<option${n===dang?' selected':''}>${n}</option>`).join('');
-  b.className=dang?'dang':'';
+  b.className=dang?'dang':(S.xemMo?'':'hidden'); $('btnXem').classList.remove('hidden'); $('btnXem').textContent=dang?'':'Xem NVKD';
   $('xnNhan').textContent=dang?'👁 Đang xem như NVKD (chỉ xem):':'Xem màn hình NVKD:';
   $('xnThoat').classList.toggle('hidden',!dang);
   if(dang) $('who').textContent=`${d.user.ten} · NVKD (Admin ${d.user.xemNhu} đang xem)`;
@@ -695,6 +731,58 @@ async function doiXemNhu(nv){
   catch(e){ alert(e.message||e); veXemNhu(S); }
   $('xnSel').disabled=false;
 }
+/* ---------- ĐIỀU HƯỚNG 4 NÚT: Hôm nay · Khách hàng · Nhập đơn · Báo cáo ---------- */
+const NHOM={HN:['HN'],KH:['CR','PL','NT'],DON:['Nhap','DA'],BC:['DB','DT','TK']};
+const nhomCua=t=>Object.keys(NHOM).find(g=>NHOM[g].includes(t));
+const tabDuoc=t=>!!(S.tt&&S.tt.includes(t));
+function dongBoNhom(t){
+  const g=nhomCua(t); if(!g||!S.tt) return; S.nhomTab=S.nhomTab||{}; S.nhomTab[g]=t;
+  const bar=document.querySelector('.tabs'), ds=NHOM[g].filter(tabDuoc);
+  ['HN','Nhap','DT','DB','TK','DA','NT','PL','CR'].forEach(x=>$('tb'+x).classList.toggle('hidden',!ds.includes(x)));
+  ds.forEach(x=>bar.appendChild($('tb'+x))); bar.classList.toggle('hidden',ds.length<2);
+  document.querySelectorAll('#bNav button').forEach(b=>b.classList.toggle('on',b.dataset.g===g));
+}
+function chonNhom(g){ const ds=NHOM[g].filter(tabDuoc); if(!ds.length) return; const t=S.nhomTab&&ds.includes(S.nhomTab[g])?S.nhomTab[g]:ds[0]; moTab(t); window.scrollTo(0,0); }
+function demNav(){ if(!S.user) return; const so=id=>Number(($(id)||{}).textContent)||0;
+  $('bDemKH').textContent=(so('crDem')+so('plDemViec'))||''; $('bDemDON').textContent=(so('daDem')+(S.user.vaiTro==='ADMIN'&&Array.isArray(S.xn)?S.xn.length:0))||''; }
+
+/* ---------- HÔM NAY: gom việc cần làm từ mọi tab ---------- */
+function hnThe(mau,tieuDe,so,dong,nut,go){ return `<div class="card hnThe ${mau}" onclick="${go}"><div class="top"><b>${tieuDe}</b>${so!==''?`<span class="hnSo">${so}</span>`:''}</div>${dong?`<div class="hnDong">${dong}</div>`:''}<div class="hnNut">${nut} ›</div></div>`; }
+function veHN(){
+  if(!S.user||!$('hnBox')) return; const vt=S.user.vaiTro, toi=norm(S.user.ten), nay=new Date(), the=[];
+  const iso=`${nay.getFullYear()}-${String(nay.getMonth()+1).padStart(2,'0')}-${String(nay.getDate()).padStart(2,'0')}`;
+  const thu=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'][nay.getDay()];
+  const ds3=(a,f)=>a.slice(0,3).map(f).join('<br>')+(a.length>3?`<br><i>… và ${a.length-3} mục khác</i>`:'');
+  // 1. Đơn chờ NPP xác nhận
+  if(vt==='ADMIN'&&Array.isArray(S.xn)&&S.xn.length){ const tong=S.xn.reduce((s,o)=>s+(Number(o.giaTri)||0),0);
+    the.push(hnThe('cam','Đơn Sell Out chờ NPP xác nhận',S.xn.length,`Tổng ${tienVN(tong)}`,'Mở danh sách xác nhận',"moTab('Nhap');setTimeout(()=>$('xnCard')&&$('xnCard').scrollIntoView(),200)")); }
+  // 2. Khách đang mở: việc đến hạn
+  if(S.pl){ const hn=S.pl.homNay, cua=S.pl.ds.filter(k=>k.tt==='DANG'&&!plXong(k)&&k.han&&k.han<=hn&&(norm(k.nguoiLam)===toi||(!k.nguoiLam&&norm(k.nvkd)===toi)));
+    const qua=cua.filter(k=>k.han<hn);
+    if(cua.length) the.push(hnThe(qua.length?'do':'',`Mở khách mới: ${qua.length?qua.length+' việc quá hạn · ':''}${cua.length-qua.length} việc hôm nay`,cua.length,
+      ds3(cua.sort((a,b)=>a.han.localeCompare(b.han)),k=>`<b>${esc(k.ten)}</b> (${esc(k.tinh)}) – ${esc(k.buoc)} · hạn ${plDd(k.han)}`),'Mở Khách đang mở',"moTab('PL');plSeg&&plSeg('VIEC')"));
+    if(vt==='ADMIN'){ const rot=S.pl.ds.filter(k=>k.tt==='CHO DUYET ROT'); if(rot.length) the.push(hnThe('cam','Khách chờ duyệt rớt',rot.length,ds3(rot,k=>`${esc(k.ten)} · ${esc(k.nvkd)}`),'Duyệt ở Tổng quan',"moTab('PL');plSeg&&plSeg('TQ')")); } }
+  // 3. Chăm sóc khách: kế hoạch hôm nay + gợi ý
+  if(S.cr){ const ke2=S.cr.ke.filter(x=>x.tt==='KE HOACH'&&x.ngay<=S.cr.homNay&&(vt!=='NVKD'||norm(x.nl)===toi));
+    if(ke2.length) the.push(hnThe(ke2.some(x=>x.ngay<S.cr.homNay)?'do':'','Chăm sóc khách theo kế hoạch',ke2.length,ds3(ke2.sort((a,b)=>a.ngay.localeCompare(b.ngay)),x=>`<b>${esc(x.ten)}</b> – ${esc(x.viec)} · ${ngayVN(x.ngay)}${vt!=='NVKD'?' · '+esc(x.nl):''}`),'Mở kế hoạch chăm sóc',"moTab('CR');crSeg&&crSeg('KE')"));
+    let gy=[]; try{ gy=crGoiY(); }catch(e){}
+    if(gy.length) the.push(hnThe('','Khách nên chăm trong tuần (chưa có kế hoạch)',gy.length,ds3(gy,k=>`<b>${esc(k.ten)}</b> – ${esc(k.gy.viec.split('.')[0])}`),'Xếp vào kế hoạch',"moTab('CR');crSeg&&crSeg('KE')"));
+    const pa=S.cr.ds.filter(k=>k.pa&&k.pa.length); if(pa.length) the.push(hnThe('do','Phản ánh của khách chưa xử lý',pa.length,ds3(pa,k=>`<b>${esc(k.ten)}</b> – ${esc(k.pa[0].loai)}`),'Xử lý phản ánh',"moTab('CR')")); }
+  // 4. Dự án sắp cần vật tư
+  if(S.da&&S.da.ds){ const bao=S.da.ds.filter(daCanBao); if(bao.length) the.push(hnThe(bao.some(x=>conNgay(x.ngayDK,S.da.homNay)<0)?'do':'cam','Dự án cần lấy đơn',bao.length,ds3(bao,x=>`<b>${esc(x.congTrinh||'')}</b> – ${esc(x.tenNT||'')} · cấp vật tư ${ngayVN(x.ngayDK)}`),'Mở Dự án',"moTab('DA')")); }
+  // 5. NPP dưới 50% target tháng (theo tiến độ ngày), xấu → tốt, theo vùng
+  if(S.dt&&S.pl){ const nam=nay.getFullYear(), th=nay.getMonth(), tl=nay.getDate()/new Date(nam,th+1,0).getDate();
+    const tg={}; S.pl.ds.forEach(k=>{ if(k.loai==='NPP'&&k.nppHT&&k.tg) tg[k.nppHT]=k.tg*1e9/12; });
+    const yeu=S.dt.rows.filter(r=>r.nam===nam&&tg[r.npp]).map(r=>({npp:r.npp,kv:r.kv,nvkd:r.nvkd,pt:(r.m[th]||0)/(tg[r.npp]*tl)})).filter(x=>x.pt<0.5).sort((a,b)=>a.kv.localeCompare(b.kv)||a.pt-b.pt);
+    if(yeu.length) the.push(hnThe('do','NPP dưới 50% target tháng (theo tiến độ ngày)',yeu.length,ds3(yeu,x=>`${esc(x.kv)} · <b>${esc(x.npp)}</b> đạt ${Math.round(x.pt*100)}% · ${esc(x.nvkd)}`),'Mở Doanh thu NPP',"moTab('DT')")); }
+  const dangTai=!S.pl||!S.cr||!S.da;
+  $('hnBox').innerHTML=`<div class="hnChao">Chào ${esc(S.user.ten)} · ${thu}, ${ngayVN(iso)}</div>`+(the.join('')||(dangTai?'<div class="card hnTrong">Đang tải việc hôm nay...</div>':'<div class="card hnTrong">✔ Hôm nay không có việc nào đến hạn.</div>'))
+    +(vt!=='BLD'?`<div class="row" style="gap:8px">${tabDuoc('Nhap')?`<button onclick="moTab('Nhap')">+ Nhập đơn Sell Out</button>`:''}<button class="sec" onclick="moTab('CR')">Ghi nhận gặp khách</button></div>`:'');
+  demNav();
+}
+function hnCapNhat(){ if(!S.user) return; demNav(); if(!$('tabHN').classList.contains('hidden')) veHN(); }
+['plDem','crVe','veDA','veChoXN'].forEach(f=>{ const g=window[f]; if(typeof g==='function') window[f]=function(...a){ const r=g.apply(this,a); try{ hnCapNhat(); }catch(e){} return r; }; });
+{ const g=window.taiDT; window.taiDT=function(...a){ return Promise.resolve(g.apply(this,a)).then(r=>{ try{ hnCapNhat(); }catch(e){} return r; }); }; }
 async function dangXuat(){
   try{ if(S.user) await call('dangXuatPhien', S.user.ten, S.pin); }catch(e){}
   veTrangDangNhap('Bạn đã đăng xuất.', 'ok');
@@ -705,7 +793,7 @@ function veTrangDangNhap(thongBao, kieu){
   const ten=S.dn||(S.user?S.user.ten:(S.doi?S.doi.ten:''));
   $('xnBar').className='hidden';
   S={ doi:null, user:null, pin:'', npps:[], c2:{}, nvkdList:[], nt:[], tinhs:[], loai:'C2', kenh:'NPP' };
-  ['pForm','pDoiMK','btnOut'].forEach(id=>$(id).classList.add('hidden'));
+  ['pForm','pDoiMK','btnOut','btnXem','bNav'].forEach(id=>$(id).classList.add('hidden')); document.body.classList.remove('coNav');
   $('pLogin').classList.remove('hidden');
   $('who').textContent='Hệ thống bán hàng'; $('lPin').value=''; $('mk1').value=''; $('mk2').value='';
   ['suaBan','boxSua'].forEach(id=>$(id).classList.add('hidden'));
@@ -870,7 +958,7 @@ function veDA(){
       <div class="l">${[x.diaChi,x.quan,x.tinh].filter(String).join(', ')}${x.loaiCT?' · '+x.loaiCT:''}</div>
       <div class="l">Cấp vật tư: <b>${ngayVN(x.ngayDK)}</b>${x.giaTri?` · ~${fmt(x.giaTri)} đ`:''}${x.nhomSP?' · '+x.nhomSP:''}${x.giaiDoan?' · '+x.giaiDoan:''}</div>
       <div class="l">${S.user.vaiTro!=='NVKD'?'NVKD: '+x.nvkd+' · ':''}${act&&x.trangThai==='HOAN'?'Đã hoãn · ':''}${x.ghiChu?x.ghiChu.replace(/</g,'&lt;'):''}${x.lyDo?' · Lý do: '+x.lyDo:''}</div>
-      ${coDon?`<div class="l" style="color:var(--ok);font-weight:600">✔ Đã có đơn Sell Out ngày ${ngayVN(don.ngay)} (${fmt(don.giaTri)} đ) – cập nhật "Đã lấy đơn" nếu đúng dự án này</div>`:''}
+      ${coDon?`<div class="l" style="color:var(--ok);font-weight:600">✔ Đã có đơn Sell Out ngày ${ngayVN(don.ngay)} (${tienVN(don.giaTri)}) – cập nhật "Đã lấy đơn" nếu đúng dự án này</div>`:''}
       <div class="act"><a href="tel:${x.sdt}">Gọi ${x.sdt}</a>${S.user.vaiTro!=='BLD'?`<button class="sec" onclick="moFormDA('${x.ma}')">Cập nhật</button>`:''}</div>
     </div>`;
   };
@@ -986,7 +1074,7 @@ function veNB(){
       <div class="l">${x.sdt} · ${[x.diaChi,x.quan,x.tinh].filter(String).join(', ')}</div>
       ${S.user.vaiTro!=='NVKD'?`<div class="l">NVKD: ${x.nvkd||'(chưa gán)'}</div>`:''}
       <div class="l">Sell Out: <b>${fmt(x.t.dt)} đ</b> · ${x.t.don} đơn${x.t.cuoi?' · đơn cuối '+ngayVN(x.t.cuoi):''} · Dự án: ${x.t.daMo} đang theo dõi / ${x.t.da}</div>
-      <div class="act"><a href="tel:${x.sdt}">Gọi ${x.loai==='CONG TY'&&x.dauMoi?x.dauMoi:x.sdt}</a>${S.user.vaiTro!=='BLD'?`<button class="sec" onclick="moFormNB('${x.sdt}')">Sửa</button><button class="sec" onclick="taoDAtuNB('${x.sdt}')">+ Dự án</button>`:''}</div>
+      <div class="act"><a href="tel:${x.sdt}">Gọi ${x.loai==='CONG TY'&&x.dauMoi?x.dauMoi:x.sdt}</a>${S.user.vaiTro!=='BLD'?`<button class="sec" onclick="crTuKhoa('NT:${x.sdt}')">Hồ sơ</button><button class="sec" onclick="moFormNB('${x.sdt}')">Sửa</button><button class="sec" onclick="taoDAtuNB('${x.sdt}')">+ Dự án</button>`:''}</div>
     </div>`).join('') : '<div class="card hint">Chưa có Thầu/Thợ.</div>';
 }
 function moFormNB(sdt){
@@ -1113,7 +1201,7 @@ async function xuatExcel(){
     ws['!cols']=d.header.map((h,i)=>({wch:Math.min(40,Math.max(10,String(h).length+2,...rows.slice(0,200).map(r=>String(r[i]??'').length)))}));
     ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:d.header.length-1}})};
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Sell Out');
-    const dd=s=>s.split('-').reverse().join('.');
+    const dd=s=>s.split('-').reverse().join('/');
     XLSX.writeFile(wb,`SellOut_${dd(tu)}-${dd(den)}.xlsx`);
     msg('xMsg','ok',`Đã xuất ${rows.length} đơn · tổng giá trị ${fmt(d.tong)} đ.`);
   }catch(e){ msg('xMsg','err',e.message||e); }
@@ -1206,7 +1294,7 @@ function crKE(){
   const tre=S.crL.tuan<=0?S.cr.ke.filter(x=>x.tt==='KE HOACH'&&x.ngay<d&&(!nv||x.nvkd===nv)):[], ngay=[...new Set(ds.map(x=>x.ngay))], gy=crGoiY(), sua=!crXem()&&S.crL.tuan>=0, di=crNgayDi();
   const the=x=>{ const k=S.cr.ds.find(y=>y.khoa===x.khoa), xong=x.tt==='DA LAM'; return `<div class="crK ${xong?'xong':''}"><button class="t" onclick="crMo(${k?crI(k):-1})"><span>${esc(x.ten)}</span>${xong?`<span class="crXANH" style="font-size:13px;font-weight:700">Đã chăm ${ngayVN(x.ngayLam).slice(0,5)}</span>`:k?crTag(k):''}</button>
     <div class="p" style="color:var(--txt)">${esc(x.viec)}</div><div class="p">${k?esc(k.tinh)+' · ':''}${esc(x.nl)}${x.lyDo?' · '+esc(x.lyDo):''}</div>
-    ${xong||crXem()?'':`<div class="crNut">${k&&k.h.sdt?`<a href="tel:${k.h.sdt}">Gọi</a>`:''}<button onclick="crMo(${k?crI(k):-1},'CS','${x.ma}')">Ghi chăm sóc</button></div><div class="crDoi"><label for="doi${x.ma}" style="margin:0;font-weight:400">Đổi ngày</label><input type="date" id="doi${x.ma}" value="${x.ngay}" min="${S.cr.homNay}" onchange="crSuaKe('${x.ma}',{ngay:this.value})"><button class="link" onclick="crSuaKe('${x.ma}',{huy:1})">Bỏ</button></div>`}</div>`; };
+    ${xong||crXem()?'':`<div class="crNut">${k&&k.h.sdt?`<a href="tel:${k.h.sdt}">Gọi</a>`:''}<button onclick="crMo(${k?crI(k):-1},'CS','${x.ma}')">Ghi nhận gặp khách</button></div><div class="crDoi"><label for="doi${x.ma}" style="margin:0;font-weight:400">Đổi ngày</label><input type="date" id="doi${x.ma}" value="${x.ngay}" min="${S.cr.homNay}" onchange="crSuaKe('${x.ma}',{ngay:this.value})"><button class="link" onclick="crSuaKe('${x.ma}',{huy:1})">Bỏ</button></div>`}</div>`; };
   const bang=S.user.vaiTro!=='NVKD'&&!nv&&ds.length?[...new Set(ds.map(x=>x.nvkd))].map(n=>{ const a=ds.filter(x=>x.nvkd===n); return [n,a.length,a.filter(x=>x.tt==='DA LAM').length]; }).sort((a,b)=>a[2]/a[1]-b[2]/b[1]):[];
   $('crPaneKE').innerHTML=`<div class="seg">${[[-1,'Tuần trước'],[0,'Tuần này'],[1,'Tuần sau']].map(([v,t])=>`<button class="${S.crL.tuan===v?'on':''}" onclick="S.crL.tuan=${v};crKE()">${t}</button>`).join('')}</div>
     <div class="hint">${ngayVN(d)} đến ${ngayVN(c)} · ${ds.length} khách trong kế hoạch, đã chăm ${ds.filter(x=>x.tt==='DA LAM').length}</div><div class="msg" id="crKMsg"></div>
@@ -1252,10 +1340,11 @@ function crHs(form){
     <div class="hint">${CR_N[k.nhom]}${k.mo?'':` hạng ${k.hang}, chăm ${k.nhip} ngày/lần`} · ${esc([k.huyen,k.tinh].filter(Boolean).join(', '))} · NVKD ${esc(k.nvkd||'chưa gán')}${k.nhom==='C2'&&k.npp?' · qua '+esc(k.npp):''}</div>
     ${k.ngoaiDM?'<div class="msg warn">Khách có đơn Sell Out nhưng chưa có trong Data C2_Sell Out. Sale Admin cần bổ sung.</div>':''}
     <div class="crNut">${z?`<a href="tel:${z}">Gọi ${z}</a><a href="https://zalo.me/${z}" target="_blank" rel="noopener">Zalo</a>`:'<span class="off">Chưa có SĐT</span>'}</div>
-    ${crXem()?'':`<div class="crNut">${k.mo?`<button onclick="crDongCt();moTab('PL')">Tiến độ ở Pipeline</button>`:`<button onclick="crHs('CS')">Ghi chăm sóc</button>`}<button class="sec" onclick="crHs('HS')">Thu thập thông tin</button></div>`}
+    ${crXem()?'':`<div class="crNut">${k.mo?`<button onclick="crGapPL('${k.plMa}')">Ghi nhận gặp khách</button>`:`<button onclick="crHs('CS')">Ghi nhận gặp khách</button>`}<button class="sec" onclick="crHs('HS')">Thu thập thông tin</button></div>`}
     ${ke.length?`<div class="crPa" style="background:#eef4fc">${ke.map(x=>`<b>Kế hoạch ${ngayVN(x.ngay)}</b>: ${esc(x.viec)} (${esc(x.nl)})`).join('<br>')}</div>`:k.gy&&!k.gy.gap&&k.canChamTu>S.cr.homNay?`<div class="crPa" style="background:#eef4fc"><b>Lần chăm tới:</b> trước ${ngayVN(k.canChamTu)}</div>`:k.gy?`<div class="crPa" style="background:#eef4fc"><b>Gợi ý chăm:</b> ${esc(k.gy.viec)}${k.gy.lyDo?`<div class="hint" style="margin-top:2px">Vì ${esc(k.gy.lyDo)}</div>`:''}</div>`:''}
     ${k.pa.map((p,j)=>`<div class="crPa"><b>Phản ánh: ${esc(p.loai)}</b>, hạn ${ngayVN(p.han)}<br>${esc(p.nd)}${crXem()?'':`<input id="crXl${j}" placeholder="Đã xử lý thế nào?" style="margin-top:8px"><button style="margin-top:8px;padding:10px;font-size:14px" onclick="crDongPA(${j},this)">Đóng phản ánh</button>`}</div>`).join('')}
     <div class="msg" id="crCtMsg"></div></div>
+  ${k.plMa&&S.pl?(()=>{ const p=S.pl.ds.find(x=>x.ma===k.plMa); return p?`<div class="card"><h3 class="crH">Tiến độ mở khách</h3><div>${plGdSo(p)} · ${esc(plGdTen(p))}${p.donDau?' · đơn đầu '+plDd(p.donDau):''}${p.tg?' · <b>target 2027: '+String(p.tg).replace('.',',')+' tỷ</b>':''}</div><button class="link" style="margin-top:8px" onclick="crDongCt();moTab('PL')">Xem ở Khách đang mở ›</button></div>`:''; })():''}
   <div id="crFormBox">${form==='CS'&&!k.mo?crFormCS(k):form==='HS'?crFormHS(k):''}</div>
   <div class="card"><div class="top" style="margin-bottom:8px"><h3 class="crH" style="margin:0">Hồ sơ khách</h3><b>${k.du}%</b></div>
     ${CR_KHOI(k.nhom).map(([t,F])=>{ const l=F.filter(f=>S.cr.loi[k.nhom].includes(f[0])), d=l.filter(f=>!k.thieu.includes(f[0])).length; return `<div class="crKhoi"><span>${t}</span><span class="${d<l.length?'crVANG':'crXANH'}">${d}/${l.length}</span></div><div class="crTr">${F.map(f=>{ const v=crNhan(k.h,f); return v||k.thieu.includes(f[0])?`<span>${f[1]}</span><div class="${v?'':'x'}">${v?esc(v):'Chưa có'}</div>`:''; }).join('')}</div>`; }).join('')}${k.h.ghiChu?`<div class="crKhoi"><span>Ghi chú</span></div><div style="font-size:14px">${esc(k.h.ghiChu)}</div>`:''}</div>
@@ -1340,6 +1429,8 @@ async function crExcel(b){
     XLSX.writeFile(wb,`CRM_${ngayVN(S.cr.homNay).replace(/\//g,'.')}.xlsx`); msg('crXMsg','ok',`Đã xuất ${S.cr.ds.length} khách.`);
   }catch(e){ msg('crXMsg','err',e.message||e); } b.disabled=false;
 }
+async function crGapPL(ma){ crDongCt(); moTab('PL'); if(!S.pl) await taiPL(); plMoGap(ma); }
+async function crTuKhoa(khoa){ moTab('CR'); if(!S.cr) await taiCR(); const i=S.cr?S.cr.ds.findIndex(k=>k.khoa===khoa):-1; if(i>=0) crMo(i); else msg('crMsg','warn','Khách chưa có trong danh sách hồ sơ – bấm Tải lại.'); }
 async function crTuPL(ma){ moTab('CR'); if(!S.cr) await taiCR(); const i=S.cr?S.cr.ds.findIndex(k=>k.plMa===ma):-1; if(i>=0) crMo(i); }
 
 /* ================= SALE PIPELINE ================= */
@@ -1374,17 +1465,19 @@ function plDong(id){ $(id).classList.add('hidden'); }
 
 /* ---------- Việc của tôi ---------- */
 function plThe(k,opt){
-  opt=opt||{}; const hn=S.pl.homNay, tre=k.capNhat?plNgayLech(hn,k.capNhat):null, cham=tre!==null&&tre>PL_TRE[k.loai]&&k.tt==='DANG';
+  opt=opt||{}; const bld=S.user.vaiTro==='BLD'; const hn=S.pl.homNay, tre=k.capNhat?plNgayLech(hn,k.capNhat):null, cham=tre!==null&&tre>PL_TRE[k.loai]&&k.tt==='DANG';
   const qua=k.tt==='DANG'&&k.han&&k.han<hn, gan=k.tt==='DANG'&&k.han&&!qua&&plNgayLech(k.han,hn)<=2;
   const cls=k.tt==='ROT'?'xong':qua?'qua':(gan||cham)?'gan':'';
   const sao=k.loai==='NPP'&&k.diem!==''?` · ★ ${k.diem}/4`:'';
   const dt=(k.tg?` · <b>target 2027: ${String(k.tg).replace('.',',')} tỷ</b>`:'')+(k.dtTN?` · tiềm năng ${String(k.dtTN).replace('.',',')} tỷ/th`:'');
   const tag=k.tt==='CHO DUYET ROT'?'<span class="ntTag rot">Chờ duyệt rớt</span>':`<span class="ntTag gd${k.tt==='ROT'?' rot':''}">${plGdSo(k)} · ${esc(plGdTen(k))}</span>`;
-  const buoc=k.tt==='DANG'&&plXong(k)?'<div class="l">Đã có đơn, chăm sóc ở tab CRM</div>':k.tt==='DANG'?(k.buoc?`<div class="l"><b class="han">${qua?'Quá hạn ':'Hạn '}${plDd(k.han)}</b> · ${esc(k.buoc)} — <i>${esc(k.nguoiLam)}</i></div>`:'<div class="l" style="color:var(--err)">Chưa có bước tiếp theo</div>'):'';
+  const buoc=k.tt==='DANG'&&plXong(k)?'<div class="l">Đã có đơn – ghi nhận gặp khách ở Hồ sơ khách</div>':k.tt==='DANG'?(k.buoc?`<div class="l"><b class="han">${qua?'Quá hạn ':'Hạn '}${plDd(k.han)}</b> · ${esc(k.buoc)} — <i>${esc(k.nguoiLam)}</i></div>`:'<div class="l" style="color:var(--err)">Chưa có bước tiếp theo</div>'):'';
   const rot=k.lyDo?`<div class="l">Lý do rớt: ${esc(k.lyDo)}</div>`:'';
   const cn=`<div class="l">${k.capNhat?'Cập nhật '+plDd(k.capNhat)+(tre?` (${tre} ngày trước)`:' (hôm nay)'):''}${cham?' <b style="color:#b25e00">· lâu chưa cập nhật</b>':''}${k.donDau?' · đơn đầu '+plDd(k.donDau):''}</div>`;
-  const nut=k.tt==='CHO DUYET ROT'?(S.user.vaiTro==='ADMIN'?`<div class="act"><button onclick="plDuyetRot('${k.ma}',true)">Duyệt rớt</button><button class="sec" onclick="plDuyetRot('${k.ma}',false)">Không duyệt</button></div>`:'')
-    :`<div class="act">${k.tt==='DANG'&&plXong(k)?`<button onclick="crTuPL('${k.ma}')">Hồ sơ CRM</button>`:k.tt==='ROT'&&S.user.vaiTro!=='ADMIN'?'':`<button onclick="plMoGap('${k.ma}')">${k.tt==='ROT'?'Mở lại':'Cập nhật gặp'}</button>`}<button class="sec" onclick="plMoKhach('${k.ma}')">Sửa</button><button class="sec" onclick="plLichSu('${k.ma}',this)">Lịch sử</button></div>`;
+  let nut=k.tt==='CHO DUYET ROT'?(S.user.vaiTro==='ADMIN'?`<div class="act"><button onclick="plDuyetRot('${k.ma}',true)">Duyệt rớt</button><button class="sec" onclick="plDuyetRot('${k.ma}',false)">Không duyệt</button></div>`:'')
+    :`<div class="act">${k.tt==='DANG'&&plXong(k)?`<button onclick="crTuPL('${k.ma}')">Ghi nhận gặp khách</button>`:k.tt==='ROT'&&S.user.vaiTro!=='ADMIN'?'':`<button onclick="plMoGap('${k.ma}')">${k.tt==='ROT'?'Mở lại':'Ghi nhận gặp khách'}</button>`}<button class="sec" onclick="plMoKhach('${k.ma}')">Sửa</button><button class="sec" onclick="plLichSu('${k.ma}',this)">Lịch sử</button></div>`;
+  const nutXem=bld?`<div class="act">${plXong(k)?`<button class="sec" onclick="crTuPL('${k.ma}')">Hồ sơ khách</button>`:''}<button class="sec" onclick="plLichSu('${k.ma}',this)">Lịch sử</button></div>`:'';
+  if(bld) nut=nutXem;
   return `<div class="daItem ${cls}" data-ma="${k.ma}"><b>${esc(k.ten)}</b><span class="ntTag">${k.loai}</span>${tag}
     <div class="l">${esc(k.tinh)}${k.huyen?' – '+esc(k.huyen):''} · NVKD ${esc(k.nvkd)}${sao}${dt}${k.loai==='C2'&&k.nppLk?' · qua '+esc(k.nppLk):''}</div>
     <div class="l">${[esc(k.lienHe),k.sdt?`<a href="tel:${k.sdt}">${k.sdt}</a>`:''].filter(Boolean).join(' · ')}</div>${buoc}${rot}${cn}${opt.them||''}${nut}<div class="plLS"></div></div>`;
@@ -1398,6 +1491,7 @@ function veViecPL(){
   const lau=S.pl.ds.filter(k=>k.tt==='DANG'&&!plXong(k)&&norm(k.nvkd)===toi&&k.capNhat&&plNgayLech(hn,k.capNhat)>PL_TRE[k.loai]&&!cua.includes(k));
   if(lau.length) h+=`<div class="grpT">Khách của tôi lâu chưa cập nhật (${lau.length})</div>`+lau.map(k=>plThe(k)).join('');
   $('plPaneVIEC').innerHTML=h||'<div class="card hint">Không có việc nào. Bấm “+ Thêm khách” để đưa khách mới vào pipeline.</div>';
+  $('btnPlThem').classList.toggle('hidden',S.user.vaiTro==='BLD');
 }
 
 /* ---------- Danh sách khách ---------- */
@@ -1413,7 +1507,7 @@ function plLocBoLoc(){
 function veKhPL(){
   if(!S.pl) return;
   const l=$('plfLoai').value, g=$('plfGD').value, t=$('plfTinh').value, nv=$('plfNv').value, tt=$('plfTT').value, q=norm($('plfQ').value);
-  const ds=S.pl.ds.filter(k=>(!l||k.loai===l)&&(!g||k.gd===g)&&(!t||k.tinh===t)&&(!nv||k.nvkd===nv)&&(!tt||k.tt===tt)
+  const ds=S.pl.ds.filter(k=>(!l||k.loai===l)&&(!g||k.gd===g)&&(!t||k.tinh===t)&&(!nv||k.nvkd===nv)&&(!tt||k.tt===tt)&&(g||$('plfXong').checked||k.tt!=='DANG'||!plXong(k))
     &&(!q||norm([k.ten,k.sdt,k.huyen,k.tinh,k.lienHe,k.nvkd].join(' ')).includes(q)))
     .sort((a,b)=>(PLGD[b.loai].indexOf(b.gd)/PLGD[b.loai].length)-(PLGD[a.loai].indexOf(a.gd)/PLGD[a.loai].length)||(Number(b.diem)||0)-(Number(a.diem)||0)||a.ten.localeCompare(b.ten));
   $('plfInfo').textContent=`${ds.length} khách · NPP ${ds.filter(k=>k.loai==='NPP').length} · C2 ${ds.filter(k=>k.loai==='C2').length}`;
@@ -1618,7 +1712,7 @@ function chonXN(cb){ cb.checked?S.xnChon.add(cb.dataset.k):S.xnChon.delete(cb.da
 function chonTatCaXN(on){ dsXN().forEach(o=>on?S.xnChon.add(o.key):S.xnChon.delete(o.key)); veChoXN(); }
 function capNhatNutXN(){
   const ds=dsXN(), chon=ds.filter(o=>S.xnChon.has(o.key)), tong=chon.reduce((a,o)=>a+o.giaTri,0);
-  $('btnXN').disabled=!chon.length; $('btnXN').textContent=chon.length?`Xác nhận ${chon.length} đơn · ${fmt(tong)} đ`:'Xác nhận đơn đã chọn';
+  $('btnXN').disabled=!chon.length; $('btnXN').textContent=chon.length?`Xác nhận ${chon.length} đơn · ${tienVN(tong)}`:'Xác nhận đơn đã chọn';
   $('xnTatCa').checked=ds.length>0 && ds.every(o=>S.xnChon.has(o.key));
 }
 async function xacNhanChon(){
@@ -1689,7 +1783,8 @@ function goiYDA(){
 
 /* ---------- Tab & Doanh thu ---------- */
 function moTab(t){
-  ['Nhap','DT','DB','TK','DA','NT','PL','CR'].forEach(x=>{ $('tab'+x).classList.toggle('hidden',x!==t); $('tb'+x).classList.toggle('on',x===t); });
+  ['HN','Nhap','DT','DB','TK','DA','NT','PL','CR'].forEach(x=>{ $('tab'+x).classList.toggle('hidden',x!==t); $('tb'+x).classList.toggle('on',x===t); });
+  dongBoNhom(t); if(t==='HN') veHN();
   if(t==='NT' && !S.nb) taiNB();
   if(t==='PL' && !S.pl) taiPL();
   if(t==='CR' && !S.cr) taiCR();
@@ -1895,6 +1990,11 @@ function moChiTiet(i){ $('ct'+i).classList.toggle('hidden'); }
 
 /* ---------- Dữ liệu DEMO (chỉ dùng khi xem thử ngoài Google) ---------- */
 const DEMO_API = {
+  getCRM: (t) => ({ ds:[{khoa:'NPP:hung thinh',nhom:'NPP',ten:'HUNG THINH',tinh:'DAKNONG',huyen:'',kv:'TAY NGUYEN',nvkd:'DUY THANH',t:{},cuoi:'2026-12-20',sp:{},soDon:0,h:{lienHe:'Chị Lan (demo)',sdt:'0901000222'},thieu:['sinhNhat'],du:80,thang:1.2e9,tb3:1.5e9,hang:'A',nhip:7,gt:1.5e9,seg:'GIU',cham:'',pa:[],canChamTu:'2026-12-20',gy:{viec:'Tìm nguyên nhân mua giảm. Thu thập: sinh nhật',lyDo:'tháng này bằng 40% nhịp mua',gap:0},tg:25,plMa:'PL0009'},
+    {khoa:'NT:0912345678',nhom:'NT',loaiNT:'THO',ten:'Anh Tuấn thợ nước',tinh:'DONG NAI',huyen:'Biên Hòa',kv:'MIEN DONG',nvkd:'DUC THINH',t:{},cuoi:'',sp:{},soDon:0,da:[],h:{sdt:'0912345678'},thieu:['sinhNhat'],du:20,thang:0,tb3:0,hang:'C',nhip:60,gt:0,seg:'CHUA',cham:'',pa:[{ma:'CS1',loai:'Giao hàng',nd:'Giao trễ',han:'2026-12-26'}],canChamTu:'2026-12-25',gy:{viec:'Khảo sát nhu cầu',lyDo:'',gap:2}}],
+    ke:[{ma:'K1',khoa:'NPP:hung thinh',nhom:'NPP',ten:'HUNG THINH',nvkd:'DUY THANH',ngay:'2026-12-24',viec:'Thăm định kỳ',ly:'',nl:'DUY THANH',tt:'KE HOACH'}],
+    homNay:'2026-12-25', denNgay:'2026-12-24', vaiTro: t==='SALE ADMIN'?'ADMIN':(t==='GIAM DOC'?'BLD':'NVKD'), nguoi:['DUY THANH','DUC THINH'], md:['Thăm định kỳ','Khác'], pa:['Giao hàng','Khác'],
+    loi:{NPP:['lienHe','sdt','sinhNhat'],C2:['lienHe','sdt'],NT:['lienHe','sdt']}, tenTruong:{lienHe:'người liên hệ',sdt:'SĐT',sinhNhat:'sinh nhật'} }),
   getDanhSachNguoiDung: () => ['SALE ADMIN','GIAM DOC','DUC THINH','DUY THANH'],
   getDuAn: () => ({ homNay:'2026-12-20', baoTruoc:14, vaiTro:'NVKD', don:{'0912345678':{ngay:'2026-12-17',giaTri:18e6}}, ds:[
     {ma:'DA261201-090000',ngayTao:'2026-12-01',nvkd:'DUY THANH',sdt:'0912345678',tenNT:'Anh Tuấn thợ nước',loaiNT:'THO',tinh:'DONG NAI',quan:'Biên Hòa',kv:'MIEN DONG',congTrinh:'Nhà phố ông Hùng',diaChi:'KP3, Tân Phong',loaiCT:'Nhà ở / Nhà phố',giaTri:60e6,nhomSP:'uPVC, Phụ kiện',giaiDoan:'Xây thô',ngayDK:'2026-12-15',trangThai:'DANG THEO DOI',ghiChu:'Chủ nhà quyết định',lyDo:''},
