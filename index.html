@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v32';
+window.APP_VER = 'v33';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -100,6 +100,18 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   .tkItem .so{display:flex;gap:14px;margin-top:6px;font-size:13px}
   .tkItem .so span b{color:var(--blue);font-size:14px}
   .tkItem.het .so span b{color:var(--muted)}
+  .dmTong{display:flex;gap:8px;margin:10px 0 4px}
+  .dmTong>div{flex:1;border-radius:8px;padding:8px 10px;background:#eef1f5;cursor:pointer}
+  .dmTong>div.on{outline:2px solid var(--blue)}
+  .dmTong .n{font-size:20px;font-weight:700}.dmTong .l{font-size:12px;color:var(--muted)}
+  .dmTong .do .n{color:var(--err)}.dmTong .vang .n{color:#b25e00}
+  .dmNhom{font-weight:700;font-size:13.5px;margin:14px 4px 6px;color:#44505f}
+  .dmItem{border-left:4px solid var(--ok)}.dmItem.DO{border-left-color:var(--err)}.dmItem.VANG{border-left-color:#e08a00}.dmItem.KDM{border-left-color:#c5ccd6}
+  .dmItem .so{flex-wrap:wrap;gap:4px 14px}
+  .dmItem .pt{font-weight:700}.dmItem.DO .pt{color:var(--err)}.dmItem.VANG .pt{color:#b25e00}.dmItem.DU .pt{color:var(--ok)}
+  .dmItem .sx{margin-top:6px;font-size:13px;background:#fde8e6;border-radius:6px;padding:5px 8px}
+  .dmItem.VANG .sx{background:#fff1dc}
+  .dmKT{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:#fde8e6;color:var(--err);font-size:11px;font-weight:600}
   .tabs{flex-wrap:nowrap}
   .tabs button{font-size:13px;line-height:1.25;padding:9px 4px}
   .seg{display:inline-flex;background:#e6ebf2;border-radius:8px;padding:3px;margin-bottom:8px}
@@ -217,6 +229,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     <button id="tbDT" onclick="moTab('DT')">Doanh thu NPP</button>
     <button id="tbDB" class="hidden" onclick="moTab('DB')">Dashboard</button>
     <button id="tbTK" onclick="moTab('TK')">Tồn kho</button>
+    <button id="tbDM" class="hidden" onclick="moTab('DM')">Định mức tồn<span class="dem" id="dmDem"></span></button>
     <button id="tbDA" onclick="moTab('DA')">Dự án<span class="dem" id="daDem"></span></button>
     <button id="tbNT" onclick="moTab('NT')">Danh bạ Thầu/Thợ</button>
     <button id="tbCR" onclick="moTab('CR')">Hồ sơ khách<span class="dem" id="crDem"></span></button>
@@ -596,6 +609,27 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     </div>
     <div id="tkKQ"></div>
   </div>
+
+  <!-- TAB ĐỊNH MỨC TỒN KHO (Admin + BLĐ) -->
+  <div id="tabDM" class="hidden">
+    <div class="card">
+      <div class="top"><b>Định mức tồn kho – Nhà máy Đất Đỏ</b><button class="link" onclick="taiDM()">Làm mới</button></div>
+      <div class="hint" id="dmInfo"></div>
+      <div class="dmTong">
+        <div class="do" id="dmTDO" onclick="locDM('DO')"><div class="n" id="dmSoDO">–</div><div class="l">Đỏ · dưới 50%</div></div>
+        <div class="vang" id="dmTVANG" onclick="locDM('VANG')"><div class="n" id="dmSoVANG">–</div><div class="l">Vàng · 50–99%</div></div>
+        <div id="dmTALL" onclick="locDM('ALL')"><div class="n" id="dmSoTan">–</div><div class="l">Tấn cần SX bù</div></div>
+      </div>
+      <div class="crLoc" style="margin-top:8px">
+        <div class="seg"><button id="dmMDV" class="on" onclick="locDM('DV')">Đỏ + Vàng</button><button id="dmMALL2" onclick="locDM('ALL')">Tất cả</button></div>
+        <select id="dmNhom" onchange="veDM()"><option value="">Tất cả nhóm</option></select>
+      </div>
+      <input id="dmQ" type="search" autocomplete="off" placeholder="Tìm mã Bravo hoặc tên hàng, VD: D60 PN12" oninput="veDM()" style="margin-top:8px">
+      <button class="sec" id="dmXuat" onclick="xuatDM()">Xuất Excel gửi Kế hoạch sản xuất</button>
+      <div class="msg" id="dmMsg"></div>
+    </div>
+    <div id="dmKQ"></div>
+  </div>
 </div>
 </main>
 <nav id="bNav" class="hidden"><button id="bNavHN" data-g="HN" onclick="chonNhom('HN')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Hôm nay</span><span class="dem" id="bDemHN"></span></button><button id="bNavKH" data-g="KH" onclick="chonNhom('KH')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.8 3.1 2.5 3.5 5.2"/></svg><span>Khách hàng</span><span class="dem" id="bDemKH"></span></button><button id="bNavDON" data-g="DON" onclick="chonNhom('DON')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Nhập đơn</span><span class="dem" id="bDemDON"></span></button><button id="bNavBC" data-g="BC" onclick="chonNhom('BC')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Báo cáo</span><span class="dem" id="bDemBC"></span></button></nav>
@@ -703,7 +737,7 @@ async function vaoForm(ten, tok){
     $('fNvkd').innerHTML = (d.user.vaiTro!=='NVKD'?'<option value="">Tất cả</option>':'') + d.nvkdList.map(n=>`<option>${n}</option>`).join('');
     $('fNvkd').disabled = d.user.vaiTro==='NVKD';
     veDsNT(); locNPP(); chonLoai('C2'); veGanDay(d.ganDay);
-    const THU_TU={BLD:['DB','CR','PL','DA','NT','DT','TK'], ADMIN:['DB','CR','PL','DA','NT','TK','DT','Nhap'], NVKD:['Nhap','CR','PL','DA','NT','DB','TK','DT']};
+    const THU_TU={BLD:['DB','CR','PL','DA','NT','DT','TK','DM'], ADMIN:['DB','CR','PL','DA','NT','TK','DM','DT','Nhap'], NVKD:['Nhap','CR','PL','DA','NT','DB','TK','DT']};
     const tt=THU_TU[d.user.vaiTro]||THU_TU.NVKD;
     const nv=d.user.vaiTro==='NVKD'; $('tbDB').textContent=nv?'Sell Out':'Dashboard'; $('dbSI').classList.toggle('hidden',nv); $('dbSO').classList.toggle('hidden',nv);
     S.tt=['HN'].concat(tt); S.nhomTab={};
@@ -735,13 +769,13 @@ async function doiXemNhu(nv){
   $('xnSel').disabled=false;
 }
 /* ---------- ĐIỀU HƯỚNG 4 NÚT: Hôm nay · Khách hàng · Nhập đơn · Báo cáo ---------- */
-const NHOM={HN:['HN'],KH:['CR','PL','NT'],DON:['Nhap','DA'],BC:['DB','DT','TK']};
+const NHOM={HN:['HN'],KH:['CR','PL','NT'],DON:['Nhap','DA'],BC:['DB','DT','TK','DM']};
 const nhomCua=t=>Object.keys(NHOM).find(g=>NHOM[g].includes(t));
 const tabDuoc=t=>!!(S.tt&&S.tt.includes(t));
 function dongBoNhom(t){
   const g=nhomCua(t); if(!g||!S.tt) return; S.nhomTab=S.nhomTab||{}; S.nhomTab[g]=t;
   const bar=document.querySelector('.tabs'), ds=NHOM[g].filter(tabDuoc);
-  ['HN','Nhap','DT','DB','TK','DA','NT','PL','CR'].forEach(x=>$('tb'+x).classList.toggle('hidden',!ds.includes(x)));
+  ['HN','Nhap','DT','DB','TK','DM','DA','NT','PL','CR'].forEach(x=>$('tb'+x).classList.toggle('hidden',!ds.includes(x)));
   ds.forEach(x=>bar.appendChild($('tb'+x))); bar.classList.toggle('hidden',ds.length<2);
   document.querySelectorAll('#bNav button').forEach(b=>b.classList.toggle('on',b.dataset.g===g));
 }
@@ -1818,9 +1852,10 @@ function goiYDA(){
 
 /* ---------- Tab & Doanh thu ---------- */
 function moTab(t){
-  ['HN','Nhap','DT','DB','TK','DA','NT','PL','CR'].forEach(x=>{ $('tab'+x).classList.toggle('hidden',x!==t); $('tb'+x).classList.toggle('on',x===t); });
+  ['HN','Nhap','DT','DB','TK','DM','DA','NT','PL','CR'].forEach(x=>{ $('tab'+x).classList.toggle('hidden',x!==t); $('tb'+x).classList.toggle('on',x===t); });
   dongBoNhom(t); if(t==='HN') veHN();
   if(t==='NT' && !S.nb) taiNB();
+  if(t==='DM' && !S.dm) taiDM();
   if(t==='PL' && !S.pl) taiPL();
   if(t==='CR' && !S.cr) taiCR();
   document.body.classList.toggle('wide',t==='DB');
@@ -1901,6 +1936,63 @@ function timTK(){
     kq.slice(0,100).map(r=>`<div class="tkItem${ton(r)>0?'':' het'}"><b>${r[2]}</b><div class="ma">${r[1]} · Bravo ${r[3]||'—'}${r[0]?' · '+r[0]:''}</div>
       <div class="so">${ong?`<span>Tồn cuối: <b>${so1(r[7])}</b> m</span>`:`<span>Tồn: <b>${so1(r[6])}</b> ${r[5]||''}</span>`}<span><b>${so1(r[8])}</b> kg</span></div></div>`).join('')
     || '<div class="hint" style="padding:4px">Không tìm thấy mã phù hợp.</div>';
+}
+/* ---------- ĐỊNH MỨC TỒN KHO (Admin + BLĐ) ---------- */
+/* r: [nhom, bravo, ten, dvt, quyCach, kg/đvt, tồnĐĐ, ĐM ĐĐ, ĐM chung, ĐM MT, mức, thấyMã, cầnSX, ghi chú, mã SP] */
+const DM_THU_TU=['uPVC-K2','uPVC-KG','HDPE','PPR','PK uPVC','PK uPVC-K2','PK PPR','Keo'];
+const dmPt=(t,dm)=>dm>0?t/dm:null, dmPtTxt=p=>p===null?'—':Math.round(p*100)+'%';
+const dmGoi=r=>r[3]==='Cái'?'bao':(r[0]==='HDPE'?'cuộn':'cây'), dmDv=r=>r[3]==='Cái'?'cái':'m';
+async function taiDM(){
+  hideMsg('dmMsg'); $('dmInfo').textContent='Đang tải định mức và tồn kho...'; $('dmKQ').innerHTML='';
+  try{
+    const d=await call('getDinhMuc',S.user.ten,S.pin); d.rows.forEach(r=>r.push(boDau(r[1]+' '+r[2]+' '+r[14]))); S.dm=d;
+    const nh=[...new Set(d.rows.map(r=>r[0]))].sort((a,b)=>(DM_THU_TU.indexOf(a)+99)%99-(DM_THU_TU.indexOf(b)+99)%99);
+    const cu=$('dmNhom').value; $('dmNhom').innerHTML='<option value="">Tất cả nhóm</option>'+nh.map(n=>`<option>${n}</option>`).join(''); $('dmNhom').value=cu;
+    const doo=d.rows.filter(r=>r[10]==='DO'), vang=d.rows.filter(r=>r[10]==='VANG');
+    $('dmSoDO').textContent=doo.length; $('dmSoVANG').textContent=vang.length;
+    $('dmSoTan').textContent=(doo.concat(vang).reduce((s,r)=>s+r[12]*r[5],0)/1000).toLocaleString('vi-VN',{maximumFractionDigits:1});
+    $('dmDem').textContent=doo.length||'';
+    $('dmInfo').textContent=`Tồn ${d.nguon} đến ${d.ngay} · đồng bộ lúc ${d.capNhat} · ${d.rows.length} mã có định mức. Mức Đỏ/Vàng và SL cần SX bù tính theo ĐM Đất Đỏ; ĐM Chung để tham khảo.`;
+    veDM();
+  }catch(e){ msg('dmMsg','err',e.message||e); $('dmInfo').textContent=''; }
+}
+function locDM(k){ S.dmLoc=k; veDM(); }
+function dmLocRows(){
+  const d=S.dm; if(!d) return [];
+  const k=S.dmLoc||(S.dmLoc='DV'), nh=$('dmNhom').value, tu=boDau($('dmQ').value).split(/\s+/).filter(Boolean);
+  const rank=r=>(DM_THU_TU.indexOf(r[0])+99)%99;
+  return d.rows.filter(r=>(k==='ALL'||(k==='DV'?(r[10]==='DO'||r[10]==='VANG'):r[10]===k)) && (!nh||r[0]===nh) && tu.every(t=>r[15].includes(t)))
+    .sort((a,b)=>rank(a)-rank(b)||a[0].localeCompare(b[0])||((dmPt(a[6],a[7])??9)-(dmPt(b[6],b[7])??9)));
+}
+function veDM(){
+  if(!S.dm) return;
+  const k=S.dmLoc||(S.dmLoc='DV'); ['DO','VANG'].forEach(x=>$('dmT'+x).classList.toggle('on',k===x));
+  $('dmMDV').classList.toggle('on',k==='DV'); $('dmMALL2').classList.toggle('on',k==='ALL'); $('dmTALL').classList.remove('on');
+  const ds=dmLocRows(); let nhom='', h=`<div class="hint" style="padding:0 4px 4px">${ds.length} mã${k==='DO'?' mức Đỏ':k==='VANG'?' mức Vàng':k==='DV'?' dưới định mức':''}</div>`;
+  ds.forEach(r=>{
+    if(r[0]!==nhom){ nhom=r[0]; h+=`<div class="dmNhom">${nhom}</div>`; }
+    const p=dmPt(r[6],r[7]), pc=dmPt(r[6],r[8]), dv=dmDv(r), lop=r[10]||'KDM', goi=Math.ceil(r[12]/(r[4]||1));
+    h+=`<div class="tkItem dmItem ${lop}"><b>${r[2]}</b>${r[11]?'':'<span class="dmKT">Không thấy mã trong tồn</span>'}
+      <div class="ma">Bravo ${r[1]}${r[14]&&r[3]!=='Cái'?' · '+r[14]:''} · ${so1(r[4])} ${dv}/${dmGoi(r)}${r[13]?' · '+r[13]:''}</div>
+      <div class="so"><span>Tồn ĐĐ: <b>${so1(r[6])}</b> ${dv}</span><span>ĐM ĐĐ: <b>${so1(r[7])}</b></span><span>Đạt: <span class="pt">${r[7]>0?dmPtTxt(p):'Không có ĐM ĐĐ'}</span></span>
+      <span style="color:var(--muted)">ĐM Chung ${so1(r[8])} · đạt ${dmPtTxt(pc)}</span></div>
+      ${r[12]>0?`<div class="sx">Cần SX bù: <b>${so1(r[12])} ${dv}</b> ≈ ${goi.toLocaleString('vi-VN')} ${dmGoi(r)} · ${so1(r[12]*r[5])} kg</div>`:''}</div>`;
+  });
+  $('dmKQ').innerHTML=ds.length?h:'<div class="hint" style="padding:4px">Không có mã phù hợp.</div>';
+}
+async function xuatDM(){
+  if(!S.dm) return;
+  try{
+    msg('dmMsg','ok','Đang tạo file...'); await napXLSX();
+    const MUC={DO:'Đỏ (<50%)',VANG:'Vàng (50–99%)',DU:'Đủ',"":'Không có ĐM ĐĐ'}, pt=v=>v===null?'':Math.round(v*1000)/10;
+    const H=['Mức','Nhóm','Mã Bravo','Mã SP','Tên hàng','ĐVT','Quy cách (ĐVT/cây-cuộn-bao)','Tồn Đất Đỏ','ĐM Đất Đỏ','% đạt ĐM ĐĐ','ĐM Chung','% đạt ĐM Chung','Cần SX bù (ĐVT)','Cần SX bù (cây/cuộn/bao)','Cần SX bù (kg)','Không thấy mã trong tồn','Ghi chú'];
+    const dong=r=>[MUC[r[10]],r[0],r[1],r[14],r[2],r[3],r[4],r[6],r[7],pt(dmPt(r[6],r[7])),r[8],pt(dmPt(r[6],r[8])),r[12],Math.ceil(r[12]/(r[4]||1)),Math.round(r[12]*r[5]*10)/10,r[11]?'':'X',r[13]];
+    const giu=S.dmLoc; S.dmLoc='DV'; const can=dmLocRows().map(dong); S.dmLoc='ALL'; const tat=dmLocRows().map(dong); S.dmLoc=giu;
+    const wb=XLSX.utils.book_new(), w=[14,11,16,24,46,6,10,11,11,10,11,10,13,12,12,10,16];
+    [['Can san xuat',can],['Tat ca ma',tat]].forEach(([ten,rows])=>{ const ws=XLSX.utils.aoa_to_sheet([[`Định mức tồn kho Nhà máy Đất Đỏ – tồn đến ${S.dm.ngay} (đồng bộ ${S.dm.capNhat})`],H,...rows]);
+      ws['!cols']=w.map(x=>({wch:x})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:1,c:0},e:{r:rows.length+1,c:H.length-1}})}; XLSX.utils.book_append_sheet(wb,ws,ten); });
+    XLSX.writeFile(wb,`DinhMucTon_DatDo_${S.dm.ngay.replace(/\//g,'.')}.xlsx`); msg('dmMsg','ok',`Đã xuất ${can.length} mã dưới định mức (kèm sheet tất cả ${tat.length} mã).`);
+  }catch(e){ msg('dmMsg','err',e.message||e); }
 }
 /* ---------- Dashboard: Sell In | Sell Out ---------- */
 function moDB(k){
@@ -2059,6 +2151,12 @@ const DEMO_API = {
   getChoXacNhan: () => [{key:'1|a',ngay:'20/12/2026',nvkd:'DUC THINH',npp:'NPP A',tinh:'DONG NAI',ten:'Hùng sắt',giaTri:18500000,nguoiNhap:'DUC THINH',nhap:'20/12 10:00'},{key:'2|b',ngay:'21/12/2026',nvkd:'VIET KHANG',npp:'NPP B',tinh:'CAN THO',ten:'Anh Tư (Nhà thầu/Thợ)',giaTri:5000000,nguoiNhap:'VIET KHANG',nhap:'21/12 09:00'}],
   xacNhanDon: (t,p,k) => ({ok:k.length,daCo:0,mat:0,cho:[],ganDay:[]}),
   xuatSellOut: () => ({header:['NGAY','NVKD','NPP','GIA TRI'], ngayCot:[0], rows:[['2026-12-01','DUY THANH','NPP A',12500000]], tong:12500000}),
+  getDinhMuc: () => ({ngay:'24/12/2026', capNhat:'25/12/2026 10:05', nguon:'Nhà máy Đất Đỏ', rows:[
+    ['HDPE','TO-PE-IS-0099','Ống nhựa HDPE D40 x 2.4mm PN10','Mét',200,0.2923,600,4000,24000,20000,'DO',true,3400,'','TO-PE-IS-D40x2.4x200m'],
+    ['uPVC-KG','TO-PV-IS-0291','Ống nhựa uPVC D90 x 2.9mm PN6 (Khoan giếng)','Mét',4,1.18,0,400,600,200,'DO',false,400,'','TO-PV-BS-D90x2.9xKGX4M'],
+    ['uPVC-K2','TO-PV-BS-0232','Ống nhựa uPVC D60mm x 2.0mm','Mét',4,0.55,3000,4000,12000,8000,'VANG',true,1000,'','TO-PV-BS-D60x2.0xKTX4M'],
+    ['PK uPVC','TP-EP-PV-0247','Co 90 độ uPVC D60 PN12','Cái',50,0.3125,500,750,1500,750,'VANG',true,250,'','PKPVC-2.5XD'],
+    ['PK uPVC','TP-EP-PV-0004','Bạc chuyển bậc uPVC D114/60','Cái',60,0.2353,464,300,300,0,'DU',true,0,'Thị Trường mới','PKPVC-2.5XD']]}),
   getTonKho: (t,p,k) => ({nhom:k, ngay:'17/12/2026', capNhat:'19/12/2026 14:30', rows: k==='PK'?[['PPR','TP-EP-PR-EB90xD20','Co 90 độ PPR D20 PN25','TP-EP-PR-0023','TP-EP-PR-EB90xD20','Cái',23092,0,498.8],['uPVC','TP-PV-CO-D60','Co 90 độ uPVC D60 PN12','TP-PV-0101','TP-PV-CO-D60','Cái',0,0,0]]:[['HDPE','D110x6.6x6m','Ống nhựa HDPE D110mm x 6.6mm PN10','TO-PE-IS-0101','TO-PE-IS-D110x6.6x6m','Ống',320,1920,4108.8],['HDPE','D20x2.0x100m','Ống nhựa HDPE D20mm x 2.0mm x 100m','TO-PE-IS-0043','TO-PE-IS-D20x2.0x100m','Cuộn',500,500,55]]}),
   getSellOut: () => ({ homNay:'2026-12-19', npp:[['DUC MINH(MIHU)','DUC THINH','MIEN DONG','DONG NAI'],['HUNG THINH','DUY THANH','TAY NGUYEN','DAKNONG'],['QUOC TAI','VINH PHUC','MIEN TAY','TIEN GIANG']],
     c2:[['DUC MINH(MIHU)','Nam Thảo','Biên Hòa','MIEN DONG'],['DUC MINH(MIHU)','Bốn Lâm','Xuân Lộc','MIEN DONG'],['DUC MINH(MIHU)','Hưng Phát','Long Khánh','MIEN DONG'],['HUNG THINH','Lực Hậu','Tuy Đức','TAY NGUYEN'],['HUNG THINH','Minh Phát','Gia Nghĩa','TAY NGUYEN'],['QUOC TAI','Thanh Bình','Cai Lậy','MIEN TAY']],
