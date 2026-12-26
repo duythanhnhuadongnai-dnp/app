@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v36';
+window.APP_VER = 'v37';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -918,6 +918,29 @@ function chonNPP(){
   $('dsC2').innerHTML=c2.map(c=>`<option value="${c.ten.replace(/"/g,'&quot;')}">${c.quan||''}</option>`).join('');
   kiemTraC2();
 }
+/* ===== Viết hoa chữ cái đầu cho tên KH, khu vực, công trình ===== */
+const TD_O=/^(fC2|fNtTen|fDauMoi|dTenNT|dDauMoi|nTen|nDauMoi|pkTen|pkLh|g_ten|g_lh|g_nppDang|g_c2Dang|g_c2Du|g_gtT\d+|fQuan|fNtQuan|dQuan|nQuan|pkHuyen|g_huyen|g_dc\d+|fCT|dCT|g_ct\d+)$/;
+const TD_VT=new Set('VLXD TNHH DNTN NPP MTV CTY HKD TM DV XD TMDV TP TX KCN KDC CCN CP HTX UBND BQL DN CH C2 PVC HDPE PPR UPVC HCM VN II III IV KV'.split(' '));
+function tdChu(v){
+  const s=String(v||'').normalize('NFC').replace(/\s+/g,' ').trim(); if(!s) return s;
+  const hetHoa=s===s.toLocaleUpperCase('vi');
+  return s.split(/([\s.,\-\/()]+)/).map(w=>{
+    if(!w||/^[\s.,\-\/()]+$/.test(w)) return w;
+    const H=w.toLocaleUpperCase('vi');
+    if(TD_VT.has(H)) return H;
+    if(!hetHoa && w===H && w.length<=4 && /\p{L}/u.test(w)) return w;           // tự gõ in hoa ngắn (VD: ABC) thì giữ
+    return w.charAt(0).toLocaleUpperCase('vi')+w.slice(1).toLocaleLowerCase('vi');
+  }).join('');
+}
+function tdO(el){
+  if(!el||el.tagName!=='INPUT'||!TD_O.test(el.id)||!el.value.trim()) return;
+  let m=null;
+  if(el.list){ const k=norm(el.value); m=[...el.list.options].map(o=>o.value).find(x=>norm(x)===k); }  // trùng tên có sẵn thì giữ đúng tên cũ
+  const n=m||tdChu(el.value);
+  if(n!==el.value){ el.value=n; el.dispatchEvent(new Event('input',{bubbles:true})); }
+}
+document.addEventListener('focusout',e=>tdO(e.target),true);
+document.addEventListener('click',e=>{ document.querySelectorAll('input[id]').forEach(el=>{ if(el!==e.target) tdO(el); }); },true);
 function kiemTraC2(){
   const npp=$('fNpp').value, v=$('fC2').value;
   const ds=S.c2[npp]||[];
