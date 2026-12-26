@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v40';
+window.APP_VER = 'v41';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -526,6 +526,9 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       <label>Doanh thu tiềm năng (tỷ đồng / tháng)</label><input id="pkDtTN" type="number" inputmode="decimal" step="0.01" min="0" placeholder="VD: 0,5">
       <div id="pkTgBox" class="hidden"><label>Target 2027 (tỷ đồng / năm) – Sale Admin đặt</label><input id="pkTg" type="number" inputmode="decimal" step="0.1" min="0"></div>
       <div id="pkHTBox" class="hidden"><label>Hệ thống chưa tự nối được NPP này với tên trên Bravo – chọn 1 lần (để tự nhận đơn Sell In)</label><select id="pkNppHT"></select></div>
+      <div id="pkHenBox"><div class="grpT" style="margin-top:14px">Hẹn gặp (nếu đã có lịch)</div>
+        <div class="row"><div><label>Ngày hẹn gặp</label><input type="date" id="pkHen"></div><div><label>Việc cần làm</label><input id="pkHenViec" placeholder="VD: Gặp lần đầu, giới thiệu chính sách"></div></div>
+        <div class="hint">Đến ngày hẹn, việc hiện ở Hôm nay và có thông báo nhắc buổi sáng.</div></div>
       <label>Ghi chú</label><textarea id="pkGhiChu"></textarea>
       <button id="btnPkLuu" onclick="plLuuKhach()">Lưu</button>
       <div class="msg" id="pkMsg"></div>
@@ -1666,6 +1669,7 @@ function plMoKhach(ma){
   $('pkTinh').value=k?k.tinh:''; $('pkHuyen').value=k?k.huyen:''; $('pkNv').value=k?k.nvkd:''; $('pkNppLk').value=k?k.nppLk:''; $('pkNppHT').value=k?k.nppHT:'';
   $('pkNhan').value=k?k.nhan:''; $('pkSoCH').value=k&&k.soCH?k.soCH:''; $('pkKho').checked=!!(k&&k.kho); $('pkXe').checked=!!(k&&k.xe);
   $('pkDtTN').value=k&&k.dtTN?k.dtTN:''; $('pkGhiChu').value=k?k.ghiChu:''; $('pkTg').value=k&&k.tg?k.tg:'';
+  { const d=new Date(), hn=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); $('pkHenBox').classList.toggle('hidden',!!S.pkMa); $('pkHen').value=''; $('pkHen').min=hn; $('pkHenViec').value=''; }
   plLoaiDoi(); hideMsg('pkMsg'); plDong('plFormGap'); $('plFormKH').classList.remove('hidden'); $('plFormKH').scrollIntoView({behavior:'smooth'});
 }
 async function plLuuKhach(){
@@ -1674,6 +1678,9 @@ async function plLuuKhach(){
     nvkd:$('pkNv').value,nppLk:$('pkNppLk').value,nhan:$('pkNhan').value,soCH:$('pkSoCH').value,kho:$('pkKho').checked,xe:$('pkXe').checked,
     doiThu:dt.join(', '),dtTN:String($('pkDtTN').value).replace(',','.'),ghiChu:$('pkGhiChu').value};
   if(S.user.vaiTro==='ADMIN'){ o.nppHT=$('pkNppHT').value; o.tg=String($('pkTg').value).replace(',','.'); }
+  if(!S.pkMa){ o.hen=$('pkHen').value; o.henViec=$('pkHenViec').value.trim();
+    if(o.henViec&&!o.hen) return msg('pkMsg','err','Đã ghi việc thì chọn ngày hẹn gặp.');
+    if(o.hen&&o.hen<$('pkHen').min) return msg('pkMsg','err','Ngày hẹn gặp phải từ hôm nay trở đi.'); }
   if(o.loai!=='NPP'&&!$('pkDYBox').classList.contains('hidden')){
     if($('pkDongY').checked){ if(!/^0\d{9}$/.test(chuanSdt(o.sdt))) return msg('pkMsg','err','Khách đã đồng ý: nhập SĐT đủ 10 số. Khách không cho SĐT thì bỏ tích.'); o.dongY='CO'; }
     else { if((o.sdt||o.lienHe)&&!confirm('Chưa tích “Khách đồng ý”.\n\nBấm OK: vẫn lưu khách, nhưng BỎ SĐT và người liên hệ.\nBấm Hủy: quay lại để tích đồng ý.')) return msg('pkMsg','err','Khách đồng ý thì tích vào ô “Khách đồng ý cho DNP lưu SĐT”.'); o.sdt=''; o.lienHe=''; }
@@ -1683,8 +1690,8 @@ async function plLuuKhach(){
     const r=await call('luuKhachPL',S.user.ten,S.pin,o);
     const i=S.pl.ds.findIndex(k=>k.ma===r.kh.ma); if(i>=0) S.pl.ds[i]=r.kh; else S.pl.ds.unshift(r.kh);
     plDungDS(); plLocBoLoc(); veViecPL(); veKhPL(); if(S.user.vaiTro!=='NVKD') veTQPL(); plDem();
-    const moiThem=!S.pkMa; plDong('plFormKH'); msg('plMsg','ok',(moiThem?'Đã thêm khách ':'Đã lưu khách ')+r.kh.ten+'.');
-    if(moiThem&&confirm('Đã thêm '+r.kh.ten+'.\n\nĐã gặp khách này chưa? Bấm OK để ghi buổi gặp đầu tiên ngay.')){ nhBo('getCRM'); moTab('CR'); await taiCR(true); gkTuPL(r.kh.ma); }
+    const moiThem=!S.pkMa; plDong('plFormKH'); msg('plMsg','ok',(moiThem?'Đã thêm khách ':'Đã lưu khách ')+r.kh.ten+'.'+(moiThem&&o.hen?' Hẹn gặp '+ngayVN(o.hen)+'.':''));
+    if(moiThem&&!o.hen&&confirm('Đã thêm '+r.kh.ten+'.\n\nĐã gặp khách này chưa? Bấm OK để ghi buổi gặp đầu tiên ngay.')){ nhBo('getCRM'); moTab('CR'); await taiCR(true); gkTuPL(r.kh.ma); }
   }catch(e){ msg('pkMsg','err',e.message||e); }
   finally{ b.disabled=false; }
 }
@@ -2188,7 +2195,8 @@ async function gkLuu(){
       p.duAn.push(d); them('Dự án mới',`${t} (${[d.loaiCT,d.giaiDoan,'cấp vật tư '+ngayVN(nd),d.giaTri?Math.round(d.giaTri/1e6)+' triệu':''].filter(Boolean).join(', ')})`); }
     if(moi){ them('Người quyết vật tư',gkSegV('g_quyet')); const nhan=gkChkV('g_nhan').concat(gkV('g_nhanK')?[gkV('g_nhanK')]:[]); them('Nhãn đang dùng',nhan); p.pl.doiThu=nhan.join(', ');
       them('Đang lấy hàng ở',gkV('g_c2Dang')); them('Dự kiến cung ứng DNP qua',gkV('g_c2Du')); }
-    else { them('Sản lượng so với trước',gkSegV('g_sl')); p.gioiThieu=g.gt.map((x,j)=>({tenNT:gkV('g_gtT'+j),sdt:chuanSdt(gkV('g_gtS'+j)),phanLoai:'THO',tinh:k.tinh,quan:k.huyen})).filter(x=>x.tenNT&&/^0\d{9}$/.test(x.sdt)); }
+    else { for(let j=0;j<g.gt.length;j++){ const t=gkV('g_gtT'+j), z=chuanSdt(gkV('g_gtS'+j)); if((t||z)&&(!t||!/^0\d{9}$/.test(z))) return loi('Người được giới thiệu: nhập đủ tên và SĐT 10 số, hoặc xóa trống cả hai ô.'); }
+      them('Sản lượng so với trước',gkSegV('g_sl')); p.gioiThieu=g.gt.map((x,j)=>({tenNT:gkV('g_gtT'+j),sdt:chuanSdt(gkV('g_gtS'+j)),phanLoai:'THO',tinh:k.tinh,quan:k.huyen})).filter(x=>x.tenNT&&/^0\d{9}$/.test(x.sdt)); }
   }
   if(!moi&&!nt){ const sl=gkSegV('g_sl'); if(!sl) return loi('Chọn tình hình bán so với tháng trước.'); them('Bán so với tháng trước',sl); them('Mã DNP đang thiếu',gkV('g_thieu')); them('Số C2 mới mở',gkV('g_c2Moi'));
     them('Đối thủ đẩy mạnh',gkChkV('g_dthu')); them('Giá/CK/CTKM đối thủ',gkV('g_dtGia')); them('Cơ hội nhóm hàng',gkChkV('g_coHoi')); them('Hiệu quả CTKM',gkSegV('g_ctkm'));
