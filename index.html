@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v35';
+window.APP_VER = 'v36';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -524,7 +524,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       <input id="pkDoiThuKhac" placeholder="Nhãn khác (nếu có)" style="margin-top:6px">
       <label>Doanh thu tiềm năng (tỷ đồng / tháng)</label><input id="pkDtTN" type="number" inputmode="decimal" step="0.01" min="0" placeholder="VD: 0,5">
       <div id="pkTgBox" class="hidden"><label>Target 2027 (tỷ đồng / năm) – Sale Admin đặt</label><input id="pkTg" type="number" inputmode="decimal" step="0.1" min="0"></div>
-      <div id="pkHTBox" class="hidden"><label>Gắn với NPP trong hệ thống (để tự nhận đơn Sell In)</label><select id="pkNppHT"></select></div>
+      <div id="pkHTBox" class="hidden"><label>Hệ thống chưa tự nối được NPP này với tên trên Bravo – chọn 1 lần (để tự nhận đơn Sell In)</label><select id="pkNppHT"></select></div>
       <label>Ghi chú</label><textarea id="pkGhiChu"></textarea>
       <button id="btnPkLuu" onclick="plLuuKhach()">Lưu</button>
       <div class="msg" id="pkMsg"></div>
@@ -585,6 +585,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
         <button class="link" onclick="nhBo('getCRM');taiCR(true)">Tải lại</button>
       </div>
       <button id="crGhi" onclick="gkMo()">+ Ghi nhận gặp khách</button>
+      <button class="link" id="crThemNT" onclick="crThemNT()" style="margin:-4px 0 10px">+ Thêm nhanh Thầu/Thợ vào danh bạ (chưa có buổi gặp)</button>
       <div class="msg" id="crMsg"></div>
       <div class="crLoc">
         <div class="seg" id="crNhom"></div>
@@ -1341,7 +1342,7 @@ const crNen=()=>S.cr.ds.filter(k=>(!S.crL.n||k.nhom===S.crL.n)&&(!$('crfNv').val
 function crVe(){
   $('crNhom').innerHTML=[['','Tất cả'],['NPP','NPP'],['C2','C2'],['NT','Thầu/Thợ']].map(([v,t])=>`<button class="${S.crL.n===v?'on':''}" onclick="S.crL.n='${v}';S.crL.thieu='';crVe()">${t}</button>`).join('');
   const toi=norm(S.user.ten); $('crDem').textContent=S.cr.ke.filter(x=>x.tt==='KE HOACH'&&x.ngay<=S.cr.homNay&&norm(x.nl)===toi).length||'';
-  $('crGhi').classList.toggle('hidden',crXem()); crTTVe(); crThuVe(); crDs(); crPN(); crKE();
+  $('crGhi').classList.toggle('hidden',crXem()); $('crThemNT').classList.toggle('hidden',crXem()); crTTVe(); crThuVe(); crDs(); crPN(); crKE();
 }
 function crSeg(x){ ['HS','PN','KE'].forEach(y=>{ $('crS'+y).classList.toggle('on',y===x); $('crPane'+y).classList.toggle('hidden',y!==x); }); }
 
@@ -1621,7 +1622,7 @@ async function plLichSu(ma,btn){
 }
 
 /* ---------- Form hồ sơ khách ---------- */
-function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'); $('pkTgBox').classList.toggle('hidden',S.user.vaiTro!=='ADMIN'); }
+function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'||!S.pkMa||!!(S.plMap[S.pkMa]||{}).nppHT); $('pkTgBox').classList.toggle('hidden',S.user.vaiTro!=='ADMIN'); }
 function plMoKhach(ma){
   if(!S.pl) return;
   const k=ma?S.plMap[ma]:null; S.pkMa=ma||'';
@@ -2184,6 +2185,7 @@ async function chChot(j,b){ const x=S.ch.ds[j], o={ketLuan:gkV('ch_kl'+j),viec:g
   b.disabled=true; try{ S.ch=await call('chotHop',S.user.ten,S.pin,x.ma,o); nhBo('getPipeline','getCRM','getChoHop'); taiPL(); veHN(); veCH(); const t='Đã chốt việc cho '+x.ten+' và báo '+o.nguoiLam+'.'; if($('chMsg')) msg('chMsg','ok',t); else $('chBox').innerHTML=`<div class="msg ok">${esc(t)}</div>`; }
   catch(e){ b.disabled=false; msg('chMsg','err',e.message||e); } }
 async function gkTuPL(ma){ moTab('CR'); if(!S.cr) await taiCR(); const k=S.cr&&S.cr.ds.find(x=>x.plMa===ma); if(k){ S.crMoK=''; gkMo(k.khoa); } else { moTab('PL'); plMoGap(ma); } }
+async function crThemNT(){ moTab('NT'); if(!S.nb) await taiNB(); moFormNB(); }
 async function crSuaNT(sdt){ crDongCt(); moTab('NT'); if(!S.nb) await taiNB(); moFormNB(sdt); }
 /* ---------- ĐỊNH MỨC TỒN KHO (Admin + BLĐ) ---------- */
 /* r: [nhom, bravo, ten, dvt, quyCach, kg/đvt, tồnĐĐ, ĐM ĐĐ, ĐM chung, ĐM MT, mức, thấyMã, cầnSX, ghi chú, mã SP] */
