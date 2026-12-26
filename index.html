@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v38';
+window.APP_VER = 'v40';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -501,11 +501,11 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       <div class="top"><b id="pkTitle">Thêm khách vào pipeline</b><button class="link" onclick="plDong('plFormKH')">Đóng</button></div>
       <div class="row">
         <div><label>Loại khách *</label><select id="pkLoai" onchange="plLoaiDoi()"><option value="NPP">NPP</option><option value="C2">C2 / Đại lý</option></select></div>
-        <div><label>SĐT liên hệ *</label><input id="pkSdt" type="tel" inputmode="numeric" placeholder="10 số"></div>
+        <div><label id="pkSdtL">SĐT liên hệ *</label><input id="pkSdt" type="tel" inputmode="numeric" placeholder="10 số"></div>
       </div>
       <label>Tên khách *</label><input id="pkTen" placeholder="Tên cửa hàng / công ty">
       <label>Người liên hệ</label><input id="pkLh" placeholder="Tên, chức vụ">
-      <label class="chkL hidden" id="pkDYBox"><input type="checkbox" id="pkDongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ *</label>
+      <label class="chkL hidden" id="pkDYBox"><input type="checkbox" id="pkDongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ (không đồng ý: để trống SĐT, vẫn lưu được)</label>
       <div class="row">
         <div><label>Tỉnh *</label><select id="pkTinh"></select></div>
         <div><label>Huyện / TX</label><input id="pkHuyen"></div>
@@ -1647,7 +1647,7 @@ async function plLichSu(ma,btn){
 }
 
 /* ---------- Form hồ sơ khách ---------- */
-function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkDYBox').classList.toggle('hidden',npp||!!S.pkMa); if(!S.pkMa) $('pkDongY').checked=false; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'||!S.pkMa||!!(S.plMap[S.pkMa]||{}).nppHT); $('pkTgBox').classList.toggle('hidden',S.user.vaiTro!=='ADMIN'); }
+function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkSdtL').textContent='SĐT liên hệ'+(npp?' *':''); $('pkDYBox').classList.toggle('hidden',npp||!!(S.plMap[S.pkMa]||{}).sdt); $('pkDongY').checked=false; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'||!S.pkMa||!!(S.plMap[S.pkMa]||{}).nppHT); $('pkTgBox').classList.toggle('hidden',S.user.vaiTro!=='ADMIN'); }
 function plMoKhach(ma){
   if(!S.pl) return;
   const k=ma?S.plMap[ma]:null; S.pkMa=ma||'';
@@ -1674,7 +1674,10 @@ async function plLuuKhach(){
     nvkd:$('pkNv').value,nppLk:$('pkNppLk').value,nhan:$('pkNhan').value,soCH:$('pkSoCH').value,kho:$('pkKho').checked,xe:$('pkXe').checked,
     doiThu:dt.join(', '),dtTN:String($('pkDtTN').value).replace(',','.'),ghiChu:$('pkGhiChu').value};
   if(S.user.vaiTro==='ADMIN'){ o.nppHT=$('pkNppHT').value; o.tg=String($('pkTg').value).replace(',','.'); }
-  if(!S.pkMa&&$('pkLoai').value!=='NPP'&&!$('pkDongY').checked) return msg('pkMsg','err','Hỏi khách và tích “Khách đồng ý cho DNP lưu SĐT” trước khi lưu.');
+  if(o.loai!=='NPP'&&!$('pkDYBox').classList.contains('hidden')){
+    if($('pkDongY').checked){ if(!/^0\d{9}$/.test(chuanSdt(o.sdt))) return msg('pkMsg','err','Khách đã đồng ý: nhập SĐT đủ 10 số. Khách không cho SĐT thì bỏ tích.'); o.dongY='CO'; }
+    else { if((o.sdt||o.lienHe)&&!confirm('Chưa tích “Khách đồng ý”.\n\nBấm OK: vẫn lưu khách, nhưng BỎ SĐT và người liên hệ.\nBấm Hủy: quay lại để tích đồng ý.')) return msg('pkMsg','err','Khách đồng ý thì tích vào ô “Khách đồng ý cho DNP lưu SĐT”.'); o.sdt=''; o.lienHe=''; }
+  }
   const b=$('btnPkLuu'); b.disabled=true; msg('pkMsg','ok','Đang lưu...');
   try{
     const r=await call('luuKhachPL',S.user.ten,S.pin,o);
@@ -2059,11 +2062,14 @@ function gkVe(){
     h+=`<div class="grpT">Thông tin khách</div>
       ${nt?`<label>Phân loại *</label><select id="g_loaiNT">${gkOpt(Object.entries(LOAI_NT_TXT),'', '— Chọn —')}</select>`:''}
       <label>Tên ${dt==='NPP'?'công ty / NPP':nt?'thầu / thợ':'cửa hàng'} *</label><input id="g_ten">
-      <div class="row"><div><label>SĐT *</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số"></div><div><label>${nt?'Đầu mối / người quyết định':'Người quyết định'}</label><input id="g_lh" placeholder="Tên, chức vụ"></div></div>${dt!=='NPP'?`<label class="chkL"><input type="checkbox" id="g_dongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ *</label>`:''}
+      <div class="row"><div><label>SĐT${dt==='NPP'?' *':''}</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số"></div><div><label>${nt?'Đầu mối / người quyết định':'Người quyết định'}</label><input id="g_lh" placeholder="Tên, chức vụ"></div></div>${dt!=='NPP'?`<label class="chkL"><input type="checkbox" id="g_dongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ</label><div class="hint">Khách không đồng ý: để trống SĐT, vẫn lưu được khách.${nt?' Dự án khi đó chỉ ghi trong nhật ký, chưa vào tab Dự án.':''}</div>`:''}
       <div class="row"><div><label>Tỉnh *</label><select id="g_tinh">${gkOpt((S.pl&&S.pl.tinhs||[]).map(t=>t.tinh),'', '— Chọn —')}</select></div><div><label>Huyện / TX *</label><input id="g_huyen"></div></div>
       ${vt==='ADMIN'?`<label>NVKD phụ trách</label><select id="g_nv">${gkOpt(nguoi,'','Theo tỉnh')}</select>`:''}`;
-  } else if(moi&&!k.plMa&&!k.h.sdt){
-    h+=`<label>SĐT khách * (chưa có trong hồ sơ)</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số">${dt!=='NPP'?`<label class="chkL"><input type="checkbox" id="g_dongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ *</label>`:''}`;
+  } else if(moi&&nt&&/^PL:/.test(k.khoa)){
+    h+=`<label>Phân loại (cần khi có SĐT)</label><select id="g_loaiNT">${gkOpt(Object.entries(LOAI_NT_TXT),'', '— Chọn —')}</select>`;
+  }
+  if(k&&moi&&!k.h.sdt&&(dt!=='NPP'||!k.plMa)){
+    h+=`<label>SĐT khách${dt==='NPP'?' *':''} (chưa có trong hồ sơ)</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số">${dt!=='NPP'?`<label class="chkL"><input type="checkbox" id="g_dongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ</label><div class="hint">Khách không đồng ý: để trống SĐT, vẫn lưu được khách.${nt?' Dự án khi đó chỉ ghi trong nhật ký, chưa vào tab Dự án.':''}</div>`:''}`;
   }
   h+=`<label>Kết quả buổi gặp *</label><textarea id="g_kq2" placeholder="Khách phản hồi gì, đã thống nhất được gì"></textarea>`;
   if(!moi) h+=`<label>Mục đích</label><select id="g_md">${gkOpt(S.cr.md||[],(S.cr.md||[])[0])}</select>`;
@@ -2151,11 +2157,16 @@ async function gkLuu(){
   const p={doiTuong:dt, moi, khoa:k?k.khoa:'', plMa:k?k.plMa||'':'', maC2:k&&k.maC2||'', ngay:gkV('g_ngay'), ht:gkV('g_ht'), ketQua:gkV('g_kq2'), kh:{}, pl:{}, maKe:g.maKe||''};
   if(!p.ketQua) return loi('Nhập kết quả buổi gặp.');
   if(!k){ p.kh={ten:gkV('g_ten'),sdt:chuanSdt(gkV('g_sdt')),lienHe:gkV('g_lh'),tinh:gkV('g_tinh'),huyen:gkV('g_huyen'),loaiNT:gkV('g_loaiNT'),nvkd:gkV('g_nv')};
-    if(nt&&!p.kh.loaiNT) return loi('Chọn phân loại Thầu/Thợ.'); if(!p.kh.ten) return loi('Nhập tên khách.'); if(!/^0\d{9}$/.test(p.kh.sdt)) return loi('SĐT phải đủ 10 số.');
+    if(nt&&!p.kh.loaiNT) return loi('Chọn phân loại Thầu/Thợ.'); if(!p.kh.ten) return loi('Nhập tên khách.'); if(dt==='NPP'&&!/^0\d{9}$/.test(p.kh.sdt)) return loi('SĐT phải đủ 10 số.');
     if(!p.kh.tinh||!p.kh.huyen) return loi('Chọn tỉnh và nhập huyện.'); }
-  else { p.kh={ten:k.ten,tinh:k.tinh,huyen:k.huyen,lienHe:k.h.lienHe||'',sdt:k.h.sdt||chuanSdt(gkV('g_sdt')),nvkd:k.nvkd};
-    if(moi&&!k.plMa&&!/^0\d{9}$/.test(p.kh.sdt)) return loi('Nhập SĐT khách (10 số).'); }
-  if($('g_dongY')&&gkV('g_sdt')){ if(!$('g_dongY').checked) return loi('Hỏi khách và tích “Khách đồng ý cho DNP lưu SĐT” trước khi lưu. Khách không đồng ý thì không ghi SĐT, chỉ lưu được khi có SĐT.'); p.dongY='CO'; p.sdtMoi=true; }
+  else { p.kh={ten:k.ten,tinh:k.tinh,huyen:k.huyen,lienHe:k.h.lienHe||'',sdt:k.h.sdt||chuanSdt(gkV('g_sdt')),loaiNT:gkV('g_loaiNT'),nvkd:k.nvkd};
+    if(moi&&dt==='NPP'&&!k.plMa&&!/^0\d{9}$/.test(p.kh.sdt)) return loi('Nhập SĐT khách (10 số).'); }
+  if($('g_dongY')){
+    if($('g_dongY').checked){ if(!/^0\d{9}$/.test(p.kh.sdt)) return loi('Khách đã đồng ý: nhập SĐT đủ 10 số. Khách không cho SĐT thì bỏ tích.'); p.dongY='CO'; p.sdtMoi=true; }
+    else { if((gkV('g_sdt')||gkV('g_lh'))&&!confirm('Chưa tích “Khách đồng ý”.\n\nBấm OK: vẫn lưu khách, nhưng BỎ SĐT và người liên hệ.\nBấm Hủy: quay lại để tích đồng ý.')) return loi('Khách đồng ý thì tích vào ô “Khách đồng ý cho DNP lưu SĐT”.'); p.kh.sdt=''; p.kh.lienHe=k?k.h.lienHe||'':''; }
+  }
+  if(nt&&k&&/^PL:/.test(k.khoa)&&p.kh.sdt&&!p.kh.loaiNT) return loi('Chọn phân loại Thầu/Thợ để đưa vào danh bạ.');
+  if(nt&&!k&&!p.kh.sdt) them('Phân loại',LOAI_NT_TXT[p.kh.loaiNT]||p.kh.loaiNT);
   if(!moi) p.md=gkV('g_md');
   if(moi&&!nt){
     const nhan=gkChkV('g_nhan').concat(gkV('g_nhanK')?[gkV('g_nhanK')]:[]); them('Nhãn đang bán',nhan); p.pl.doiThu=nhan.join(', ');
@@ -2190,7 +2201,7 @@ async function gkLuu(){
   p.ct=ct;
   const b=$('g_luu'); b.disabled=true; msg('g_msg','warn','Đang lưu...');
   try{ const r=await call('luuGapKhach',S.user.ten,S.pin,p); S.gk=null; S.pl=null; S.da=null; S.crMoK='';
-    msg('crMsg','ok',`Đã ghi nhận gặp ${r.ten}.${p.choHop?' Đã đưa vào danh sách chờ họp.':''}${r.gioiThieu&&r.gioiThieu.length?' Đã thêm: '+r.gioiThieu.join(', ')+'.':''}`);
+    msg('crMsg','ok',`Đã ghi nhận gặp ${r.ten}.${p.choHop?' Đã đưa vào danh sách chờ họp.':''}${r.khongSdt?' Chưa lưu SĐT vì khách chưa đồng ý.':''}${r.duAnBo?' Dự án chỉ ghi trong nhật ký, chưa vào tab Dự án.':''}${r.gioiThieu&&r.gioiThieu.length?' Đã thêm: '+r.gioiThieu.join(', ')+'.':''}`);
     $('crCt').classList.add('hidden'); $('crChinh').classList.remove('hidden'); window.scrollTo(0,0);
     nhBo('getCRM','getPipeline','getDuAn','getChoHop'); taiPL(); if(nt) taiDA(); if(S.ch) taiCH(); await taiCR('nhe'); const i=S.cr?S.cr.ds.findIndex(x=>x.khoa===r.khoa||(r.plMa&&x.plMa===r.plMa)):-1; if(i>=0&&!S.gk) crMo(i);
   }catch(e){ b.disabled=false; msg('g_msg','err',e.message||e); }
