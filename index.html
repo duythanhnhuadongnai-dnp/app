@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v42';
+window.APP_VER = 'v43';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -841,7 +841,7 @@ async function dangKyTB(hoi){
     const reg=await navigator.serviceWorker.ready, msg=firebase.messaging();
     const token=await msg.getToken({vapidKey:window.FB_VAPID, serviceWorkerRegistration:reg});
     if(token&&(hoi||token!==store.get('so_fcm'))){ await call('luuThietBi',S.user.ten,S.pin,token,laIOS?'iPhone':/android/i.test(navigator.userAgent)?'Android':'Máy tính'); store.set('so_fcm',token); }
-    if(!S.tbNghe){ S.tbNghe=true; msg.onMessage(p=>{ const n=p.notification||{}; reg.showNotification(n.title||'DNP Bán hàng',{body:n.body||'',icon:'icon-192.png',data:p.fcmOptions||{}}); try{ taiPL(); taiDA(); }catch(e){} }); }
+    if(!S.tbNghe){ S.tbNghe=true; msg.onMessage(p=>{ const n=p.notification||{}; reg.showNotification(n.title||'DNP Bán hàng',{body:n.body||'',icon:'icon-192.png',data:p.fcmOptions||{}}); try{ taiPL(); taiDA(); taiTT(); }catch(e){} }); }
     if(hoi){ veHN(); alert('Đã bật thông báo trên máy này.'); }
   }catch(e){ if(hoi) alert('Chưa bật được thông báo: '+(e.message||e)); }
 }
@@ -1917,7 +1917,7 @@ function goiYDA(){
 /* ---------- Tab & Doanh thu ---------- */
 function moTab(t){
   ['HN','Nhap','DT','DB','TK','DM','DA','NT','PL','CR'].forEach(x=>{ $('tab'+x).classList.toggle('hidden',x!==t); $('tb'+x).classList.toggle('on',x===t); });
-  dongBoNhom(t); if(t==='HN') veHN();
+  dongBoNhom(t); if(t==='HN'){ veHN(); ttMoiLai(); }
   if(t==='NT' && !S.nb) taiNB();
   if(t==='DM' && !S.dm) taiDM();
   if(t==='PL' && !S.pl) taiPL();
@@ -2283,7 +2283,9 @@ async function ttGui(){
 }
 async function ttLamMoi(){ nhBo('getCRM','getPipeline','getTTCho'); taiPL(); taiTT(); await taiCR('nhe'); try{ const d=await call('dangNhap',S.user.ten,S.pin); ['npps','c2','ngungKH','ngungC2'].forEach(x=>S[x]=d[x]); locNPP(); }catch(e){} }
 /* Hôm nay: người duyệt */
-async function taiTT(){ if(!S.user||S.user.vaiTro!=='ADMIN') return; try{ S.ttC=await call('getTTCho',S.user.ten,S.pin); }catch(e){ S.ttC=null; } if(!S.user) return; if(!$('tabHN').classList.contains('hidden')) veHN(); ttVeCho(); }
+async function taiTT(){ if(!S.user||S.user.vaiTro!=='ADMIN') return; S.ttLuc=Date.now(); const cu=JSON.stringify(S.ttC||null); try{ S.ttC=await call('getTTCho',S.user.ten,S.pin); }catch(e){ return; } if(!S.user||JSON.stringify(S.ttC)===cu) return;   /* không đổi thì không vẽ lại, tránh mất phần đang chọn dở */ if(!$('tabHN').classList.contains('hidden')) veHN(); ttVeCho(); }
+/* mở lại Hôm nay hoặc quay lại app: lấy đề xuất mới (tối đa 20 giây 1 lần) */
+function ttMoiLai(){ if(S.ttLuc&&Date.now()-S.ttLuc>20000) taiTT(); }
 function ttThe(){ const a=S.ttC&&S.ttC.ds||[]; return a.length?hnThe('cam','Chờ duyệt đổi trạng thái khách',a.length,a.slice(0,3).map(x=>`<b>${esc(x.ten)}</b> (${CR_N[x.nhom]}) – ${esc(x.tenLoai)} · ${esc(x.nguoi)}`).join('<br>')+(a.length>3?`<br><i>… và ${a.length-3} mục khác</i>`:''),'Xem và duyệt','ttChoMo()'):''; }
 function ttChoMo(){ S.ttMoC=true; ttVeCho(); $('ttBox').scrollIntoView({block:'start'}); }
 function ttVeCho(){
@@ -2375,6 +2377,7 @@ function kiemTraLamMoi(){
 }
 setInterval(kiemTraLamMoi, 60000);
 document.addEventListener('visibilitychange', kiemTraLamMoi);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden&&S.user&&!$('tabHN').classList.contains('hidden')) ttMoiLai(); });
 const ty3 = v => (v/1e9).toLocaleString('vi-VN',{minimumFractionDigits:3,maximumFractionDigits:3});
 const pc = v => v==null||!isFinite(v) ? '—' : (v*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%';
 const thangTruoc = m => { let [y,t]=m.split('-').map(Number); t--; if(!t){t=12;y--;} return y+'-'+String(t).padStart(2,'0'); };
