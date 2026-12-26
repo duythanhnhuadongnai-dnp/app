@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v37';
+window.APP_VER = 'v38';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -505,6 +505,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       </div>
       <label>Tên khách *</label><input id="pkTen" placeholder="Tên cửa hàng / công ty">
       <label>Người liên hệ</label><input id="pkLh" placeholder="Tên, chức vụ">
+      <label class="chkL hidden" id="pkDYBox"><input type="checkbox" id="pkDongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ *</label>
       <div class="row">
         <div><label>Tỉnh *</label><select id="pkTinh"></select></div>
         <div><label>Huyện / TX</label><input id="pkHuyen"></div>
@@ -686,6 +687,7 @@ const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null}
 const fmt = n => Number(n||0).toLocaleString('vi-VN');
 const tienVN = n => { n=Number(n)||0; const a=Math.abs(n); return a>=1e9?(n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ':a>=1e6?(n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr':fmt(n)+' đ'; };
 const norm = s => String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+const timK = s => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');  // tìm kiếm: bỏ dấu
 function msg(id, cls, text){ const m=$(id); m.className='msg '+cls; m.textContent=text; }
 function hideMsg(id){ $(id).className='msg'; }
 
@@ -1063,9 +1065,9 @@ function veDA(){
   const txt = bao.length ? `🔔 ${bao.length} dự án cần lấy đơn${qua.length?` (${qua.length} đã quá ngày dự kiến)`:''} – cấp vật tư trong ${d.baoTruoc} ngày tới` : '';
   $('daBan').textContent=txt; $('daBan').classList.toggle('hidden',!bao.length);
   $('daBanNhap').textContent=txt?txt+' · Bấm để xem':''; $('daBanNhap').classList.toggle('hidden',!bao.length);
-  const tt=$('daTT').value, nv=$('daNv').value, q=norm($('daQ').value);
+  const tt=$('daTT').value, nv=$('daNv').value, q=timK($('daQ').value);
   let ds=d.ds.filter(x=>(tt==='ACT'?(x.trangThai==='DANG THEO DOI'||x.trangThai==='HOAN'):(!tt||x.trangThai===tt)) && (!nv||x.nvkd===nv)
-    && (!q || norm([x.congTrinh,x.tenNT,x.sdt,x.tinh,x.quan,x.diaChi,x.ma].join(' ')).includes(q)));
+    && (!q || timK([x.congTrinh,x.tenNT,x.sdt,x.tinh,x.quan,x.diaChi,x.ma].join(' ')).includes(q)));
   ds.sort((a,b)=>(a.ngayDK||'9').localeCompare(b.ngayDK||'9'));
   const the=x=>{
     const c=conNgay(x.ngayDK,d.homNay), act=x.trangThai==='DANG THEO DOI'||x.trangThai==='HOAN';
@@ -1180,8 +1182,8 @@ async function taiNB(){
 }
 function veNB(){
   const d=S.nb; if(!d) return;
-  const lo=$('nbLoai').value, nv=$('nbNv').value, q=norm($('nbQ').value);
-  const ds=d.ds.filter(x=>(!lo||x.loai===lo)&&(!nv||x.nvkd===nv)&&(!q||norm([x.ten,x.sdt,x.mst,x.dauMoi,x.tinh,x.quan,x.diaChi].join(' ')).includes(q)))
+  const lo=$('nbLoai').value, nv=$('nbNv').value, q=timK($('nbQ').value);
+  const ds=d.ds.filter(x=>(!lo||x.loai===lo)&&(!nv||x.nvkd===nv)&&(!q||timK([x.ten,x.sdt,x.mst,x.dauMoi,x.tinh,x.quan,x.diaChi].join(' ')).includes(q)))
     .map(x=>({...x, t:d.tk[x.sdt]||{don:0,dt:0,cuoi:'',da:0,daMo:0}}));
   /* Sắp xếp: số dự án đang theo dõi + hoãn nhiều → ít; bằng nhau thì theo NVKD, Tỉnh, Vùng, rồi tên */
   const kvTinh={}; (S.tinhs||[]).forEach(t=>kvTinh[norm(t.tinh)]=t.kv||'');
@@ -1381,9 +1383,9 @@ function crThuVe(){
 }
 function crDong2(k){ return k.nhom==='NPP'?(k.mo?'':`TB ${crTr(k.tb3)}/tháng`):k.nhom==='C2'?[k.soDon?`${k.soDon} đơn, ${crTr(crTb(k))}`:'',k.npp?'qua '+k.npp:''].filter(Boolean).join(' · '):[LOAI_NT_TXT[k.loaiNT]||k.loaiNT,(k.da||[]).length?k.da.length+' dự án':''].filter(Boolean).join(' · '); }
 function crDs(them){
-  if(!S.cr) return; S.crSo=them?S.crSo+40:40; const q=norm($('crQ').value), t=S.crL.thieu;
-  const tt=S.crL.tt||'', hanV=k=>{ const v=gkViec(k); return v?v.han:'9999'; }, ds=crNen().filter(k=>(!t||k.thieu.includes(t))&&(!tt||crTT(k)===tt)&&(!q||norm([k.ten,k.h.sdt,k.h.lienHe,k.huyen,k.tinh,k.npp].join(' ')).includes(q))).sort((a,b)=>tt==='MOI'?hanV(a).localeCompare(hanV(b)):(b.gt-a.gt||crTb(b)-crTb(a)||a.ten.localeCompare(b.ten,'vi')));
-  const rotN=tt==='ROT'?gkRotNgoai().filter(p=>!q||norm([p.ten,p.sdt,p.tinh,p.huyen].join(' ')).includes(q)):[];
+  if(!S.cr) return; S.crSo=them?S.crSo+40:40; const q=timK($('crQ').value), t=S.crL.thieu;
+  const tt=S.crL.tt||'', hanV=k=>{ const v=gkViec(k); return v?v.han:'9999'; }, ds=crNen().filter(k=>(!t||k.thieu.includes(t))&&(!tt||crTT(k)===tt)&&(!q||timK([k.ten,k.h.sdt,k.h.lienHe,k.huyen,k.tinh,k.npp].join(' ')).includes(q))).sort((a,b)=>tt==='MOI'?hanV(a).localeCompare(hanV(b)):(b.gt-a.gt||crTb(b)-crTb(a)||a.ten.localeCompare(b.ten,'vi')));
+  const rotN=tt==='ROT'?gkRotNgoai().filter(p=>!q||timK([p.ten,p.sdt,p.tinh,p.huyen].join(' ')).includes(q)):[];
   $('crInfo').textContent=`${ds.length+rotN.length} khách${t?' thiếu '+S.cr.tenTruong[t]:''}${tt==='MOI'?', xếp theo hạn việc tiếp theo':', xếp theo doanh thu cao đến thấp'}`;
   $('crList').innerHTML=(ds.slice(0,S.crSo).map(crThe).join('')+rotN.map(gkTheRot).join('')||'<div class="card hint">Không có khách phù hợp.</div>')+(ds.length>S.crSo?`<button class="sec" onclick="crDs(true)">Xem thêm ${ds.length-S.crSo} khách</button>`:'');
 }
@@ -1410,7 +1412,7 @@ function crKE(){
   const tre=S.crL.tuan<=0?S.cr.ke.filter(x=>x.tt==='KE HOACH'&&x.ngay<d&&(!nv||x.nvkd===nv)):[], ngay=[...new Set(ds.map(x=>x.ngay))], gy=crGoiY(), sua=!crXem()&&S.crL.tuan>=0, di=crNgayDi();
   const the=x=>{ const k=S.cr.ds.find(y=>y.khoa===x.khoa), xong=x.tt==='DA LAM'; return `<div class="crK ${xong?'xong':''}"><button class="t" onclick="crMo(${k?crI(k):-1})"><span>${esc(x.ten)}</span>${xong?`<span class="crXANH" style="font-size:13px;font-weight:700">Đã chăm ${ngayVN(x.ngayLam).slice(0,5)}</span>`:k?crTag(k):''}</button>
     <div class="p" style="color:var(--txt)">${esc(x.viec)}</div><div class="p">${k?esc(k.tinh)+' · ':''}${esc(x.nl)}${x.lyDo?' · '+esc(x.lyDo):''}</div>
-    ${xong||crXem()?'':`<div class="crNut">${k&&k.h.sdt?`<a href="tel:${k.h.sdt}">Gọi</a>`:''}<button onclick="crMo(${k?crI(k):-1},'CS','${x.ma}')">Ghi nhận gặp khách</button></div><div class="crDoi"><label for="doi${x.ma}" style="margin:0;font-weight:400">Đổi ngày</label><input type="date" id="doi${x.ma}" value="${x.ngay}" min="${S.cr.homNay}" onchange="crSuaKe('${x.ma}',{ngay:this.value})"><button class="link" onclick="crSuaKe('${x.ma}',{huy:1})">Bỏ</button></div>`}</div>`; };
+    ${xong||crXem()?'':`<div class="crNut">${k&&k.h.sdt?`<a href="tel:${k.h.sdt}">Gọi</a>`:''}<button onclick="crKeGap('${x.ma}')">Ghi nhận gặp khách</button></div><div class="crDoi"><label for="doi${x.ma}" style="margin:0;font-weight:400">Đổi ngày</label><input type="date" id="doi${x.ma}" value="${x.ngay}" min="${S.cr.homNay}" onchange="crSuaKe('${x.ma}',{ngay:this.value})"><button class="link" onclick="crSuaKe('${x.ma}',{huy:1})">Bỏ</button></div>`}</div>`; };
   const bang=S.user.vaiTro!=='NVKD'&&!nv&&ds.length?[...new Set(ds.map(x=>x.nvkd))].map(n=>{ const a=ds.filter(x=>x.nvkd===n); return [n,a.length,a.filter(x=>x.tt==='DA LAM').length]; }).sort((a,b)=>a[2]/a[1]-b[2]/b[1]):[];
   $('crPaneKE').innerHTML=`<div class="seg">${[[-1,'Tuần trước'],[0,'Tuần này'],[1,'Tuần sau']].map(([v,t])=>`<button class="${S.crL.tuan===v?'on':''}" onclick="S.crL.tuan=${v};crKE()">${t}</button>`).join('')}</div>
     <div class="hint">${ngayVN(d)} đến ${ngayVN(c)} · ${ds.length} khách trong kế hoạch, đã chăm ${ds.filter(x=>x.tt==='DA LAM').length}</div><div class="msg" id="crKMsg"></div>
@@ -1623,9 +1625,9 @@ function plLocBoLoc(){
 }
 function veKhPL(){
   if(!S.pl) return;
-  const l=$('plfLoai').value, g=$('plfGD').value, t=$('plfTinh').value, nv=$('plfNv').value, tt=$('plfTT').value, q=norm($('plfQ').value);
+  const l=$('plfLoai').value, g=$('plfGD').value, t=$('plfTinh').value, nv=$('plfNv').value, tt=$('plfTT').value, q=timK($('plfQ').value);
   const ds=S.pl.ds.filter(k=>(!l||k.loai===l)&&(!g||k.gd===g)&&(!t||k.tinh===t)&&(!nv||k.nvkd===nv)&&(!tt||k.tt===tt)&&(g||$('plfXong').checked||k.tt!=='DANG'||!plXong(k))
-    &&(!q||norm([k.ten,k.sdt,k.huyen,k.tinh,k.lienHe,k.nvkd].join(' ')).includes(q)))
+    &&(!q||timK([k.ten,k.sdt,k.huyen,k.tinh,k.lienHe,k.nvkd].join(' ')).includes(q)))
     .sort((a,b)=>(PLGD[b.loai].indexOf(b.gd)/PLGD[b.loai].length)-(PLGD[a.loai].indexOf(a.gd)/PLGD[a.loai].length)||(Number(b.diem)||0)-(Number(a.diem)||0)||a.ten.localeCompare(b.ten));
   $('plfInfo').textContent=`${ds.length} khách · NPP ${ds.filter(k=>k.loai==='NPP').length} · C2 ${ds.filter(k=>k.loai==='C2').length}`;
   $('plKhList').innerHTML=ds.slice(0,300).map(k=>plThe(k)).join('')||'<div class="card hint">Không có khách phù hợp.</div>';
@@ -1645,7 +1647,7 @@ async function plLichSu(ma,btn){
 }
 
 /* ---------- Form hồ sơ khách ---------- */
-function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'||!S.pkMa||!!(S.plMap[S.pkMa]||{}).nppHT); $('pkTgBox').classList.toggle('hidden',S.user.vaiTro!=='ADMIN'); }
+function plLoaiDoi(){ const npp=$('pkLoai').value==='NPP'; $('pkDYBox').classList.toggle('hidden',npp||!!S.pkMa); if(!S.pkMa) $('pkDongY').checked=false; $('pkNppBox').classList.toggle('hidden',!npp); $('pkC2Box').classList.toggle('hidden',npp); $('pkHTBox').classList.toggle('hidden',!npp||S.user.vaiTro!=='ADMIN'||!S.pkMa||!!(S.plMap[S.pkMa]||{}).nppHT); $('pkTgBox').classList.toggle('hidden',S.user.vaiTro!=='ADMIN'); }
 function plMoKhach(ma){
   if(!S.pl) return;
   const k=ma?S.plMap[ma]:null; S.pkMa=ma||'';
@@ -1672,12 +1674,14 @@ async function plLuuKhach(){
     nvkd:$('pkNv').value,nppLk:$('pkNppLk').value,nhan:$('pkNhan').value,soCH:$('pkSoCH').value,kho:$('pkKho').checked,xe:$('pkXe').checked,
     doiThu:dt.join(', '),dtTN:String($('pkDtTN').value).replace(',','.'),ghiChu:$('pkGhiChu').value};
   if(S.user.vaiTro==='ADMIN'){ o.nppHT=$('pkNppHT').value; o.tg=String($('pkTg').value).replace(',','.'); }
+  if(!S.pkMa&&$('pkLoai').value!=='NPP'&&!$('pkDongY').checked) return msg('pkMsg','err','Hỏi khách và tích “Khách đồng ý cho DNP lưu SĐT” trước khi lưu.');
   const b=$('btnPkLuu'); b.disabled=true; msg('pkMsg','ok','Đang lưu...');
   try{
     const r=await call('luuKhachPL',S.user.ten,S.pin,o);
     const i=S.pl.ds.findIndex(k=>k.ma===r.kh.ma); if(i>=0) S.pl.ds[i]=r.kh; else S.pl.ds.unshift(r.kh);
     plDungDS(); plLocBoLoc(); veViecPL(); veKhPL(); if(S.user.vaiTro!=='NVKD') veTQPL(); plDem();
-    plDong('plFormKH'); msg('plMsg','ok',(S.pkMa?'Đã lưu khách ':'Đã thêm khách ')+r.kh.ten+'.'+(S.pkMa?'':' Bấm “Cập nhật gặp” để ghi buổi gặp đầu tiên.'));
+    const moiThem=!S.pkMa; plDong('plFormKH'); msg('plMsg','ok',(moiThem?'Đã thêm khách ':'Đã lưu khách ')+r.kh.ten+'.');
+    if(moiThem&&confirm('Đã thêm '+r.kh.ten+'.\n\nĐã gặp khách này chưa? Bấm OK để ghi buổi gặp đầu tiên ngay.')){ nhBo('getCRM'); moTab('CR'); await taiCR(true); gkTuPL(r.kh.ma); }
   }catch(e){ msg('pkMsg','err',e.message||e); }
   finally{ b.disabled=false; }
 }
@@ -2022,6 +2026,7 @@ function gkMo(khoa){
   $('crChinh').classList.add('hidden'); $('crCt').classList.remove('hidden'); gkVe(); window.scrollTo(0,0);
   if(!S.da) taiDA();
 }
+function crKeGap(ma){ const x=S.cr.ke.find(y=>y.ma===ma), k=x&&S.cr.ds.find(y=>y.khoa===x.khoa); if(!k) return msg('crKMsg','err','Không tìm thấy khách – bấm Tải lại.'); S.crMoK=''; gkMo(k.khoa); S.gk.maKe=ma; gkVe(); }
 function gkDong(){ S.gk=null; if(S.crMoK){ crHs(); } else { $('crCt').classList.add('hidden'); $('crChinh').classList.remove('hidden'); window.scrollTo(0,S.crY||0); } }
 const gkOpt=(a,v,trong)=>(trong!==undefined?`<option value="">${trong}</option>`:'')+a.map(x=>Array.isArray(x)?`<option value="${esc(x[0])}" ${x[0]===v?'selected':''}>${esc(x[1])}</option>`:`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
 const gkChk=(id,a)=>`<div class="chk" id="${id}">${a.map(x=>`<label><input type="checkbox" value="${esc(x)}">${esc(x)}</label>`).join('')}</div>`;
@@ -2030,13 +2035,14 @@ function gkChon(b){ const on=b.classList.contains('on'); b.parentNode.querySelec
 const gkSegV=id=>{ const b=$(id)&&$(id).querySelector('button.on'); return b?b.dataset.v:''; };
 const gkChkV=id=>$(id)?[...$(id).querySelectorAll('input:checked')].map(c=>c.value):[];
 const gkV=id=>$(id)?String($(id).value||'').trim():'';
-function gkTim(){ const q=norm($('g_q').value), ds=q.length<2?[]:S.cr.ds.filter(k=>norm([k.ten,k.h.sdt,k.huyen,k.tinh,k.npp].join(' ')).includes(q)).slice(0,8);
+function gkTim(){ const q=timK($('g_q').value), ds=q.length<2?[]:S.cr.ds.filter(k=>timK([k.ten,k.h.sdt,k.huyen,k.tinh,k.npp].join(' ')).includes(q)).slice(0,8);
   $('g_kq').innerHTML=ds.map(k=>`<button class="sec gkKq" onclick="gkMo('${esc(k.khoa)}')"><b>${esc(k.ten)}</b><span>${CR_N[k.nhom]} · ${esc(k.tinh)} · ${GK_TT.find(t=>t[0]===crTT(k))[1]}</span></button>`).join('')||(q.length>=2?'<div class="hint">Không thấy – bấm "Khách chưa có trong danh sách".</div>':''); }
 function gkMoi(){ S.gk={k:null,dt:'',moi:true,da:[{}],gt:[],tao:true}; gkVe(); }
 function gkDT(dt){ S.gk.dt=dt; gkVe(); }
 function gkVe(){
   const g=S.gk, k=g.k, hn=S.cr.homNay, vt=S.user.vaiTro, nguoi=(S.cr.nguoi||[]), toi=S.user.ten;
   let h=`<button class="link" onclick="gkDong()" style="margin-bottom:10px;font-size:15px;padding:8px 0">‹ Quay lại</button><div class="card"><div class="top"><b style="font-size:18px">Ghi nhận gặp khách</b></div>`;
+  { const ke=g.maKe&&S.cr.ke.find(x=>x.ma===g.maKe); if(ke) h+=`<div class="hint">Theo kế hoạch ${ngayVN(ke.ngay)}: ${esc(ke.viec)}. Lưu xong, kế hoạch tự chuyển thành Đã chăm.</div>`; }
   if(!k&&!g.tao){
     h+=`<label>Tìm khách đã có (tên, SĐT, huyện)</label><input id="g_q" type="search" oninput="gkTim()" placeholder="Gõ ít nhất 2 ký tự" autocomplete="off"><div id="g_kq" style="margin-top:8px"></div>
       <button class="sec" onclick="gkMoi()">+ Khách chưa có trong danh sách</button></div>`;
@@ -2053,11 +2059,11 @@ function gkVe(){
     h+=`<div class="grpT">Thông tin khách</div>
       ${nt?`<label>Phân loại *</label><select id="g_loaiNT">${gkOpt(Object.entries(LOAI_NT_TXT),'', '— Chọn —')}</select>`:''}
       <label>Tên ${dt==='NPP'?'công ty / NPP':nt?'thầu / thợ':'cửa hàng'} *</label><input id="g_ten">
-      <div class="row"><div><label>SĐT *</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số"></div><div><label>${nt?'Đầu mối / người quyết định':'Người quyết định'}</label><input id="g_lh" placeholder="Tên, chức vụ"></div></div>
+      <div class="row"><div><label>SĐT *</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số"></div><div><label>${nt?'Đầu mối / người quyết định':'Người quyết định'}</label><input id="g_lh" placeholder="Tên, chức vụ"></div></div>${dt!=='NPP'?`<label class="chkL"><input type="checkbox" id="g_dongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ *</label>`:''}
       <div class="row"><div><label>Tỉnh *</label><select id="g_tinh">${gkOpt((S.pl&&S.pl.tinhs||[]).map(t=>t.tinh),'', '— Chọn —')}</select></div><div><label>Huyện / TX *</label><input id="g_huyen"></div></div>
       ${vt==='ADMIN'?`<label>NVKD phụ trách</label><select id="g_nv">${gkOpt(nguoi,'','Theo tỉnh')}</select>`:''}`;
   } else if(moi&&!k.plMa&&!k.h.sdt){
-    h+=`<label>SĐT khách * (chưa có trong hồ sơ)</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số">`;
+    h+=`<label>SĐT khách * (chưa có trong hồ sơ)</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số">${dt!=='NPP'?`<label class="chkL"><input type="checkbox" id="g_dongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ *</label>`:''}`;
   }
   h+=`<label>Kết quả buổi gặp *</label><textarea id="g_kq2" placeholder="Khách phản hồi gì, đã thống nhất được gì"></textarea>`;
   if(!moi) h+=`<label>Mục đích</label><select id="g_md">${gkOpt(S.cr.md||[],(S.cr.md||[])[0])}</select>`;
@@ -2142,13 +2148,14 @@ function gkGPS(){ const el=$('gGps'); S.gps=null; if(!navigator.geolocation){ el
 async function gkLuu(){
   const g=S.gk, k=g.k, dt=g.dt, moi=g.moi, nt=dt==='NT', ct=[], loi=m=>{ msg('g_msg','err',m); return null; };
   const them=(n,v)=>{ v=Array.isArray(v)?v.join(', '):String(v??'').trim(); if(v) ct.push([n,v]); };
-  const p={doiTuong:dt, moi, khoa:k?k.khoa:'', plMa:k?k.plMa||'':'', maC2:k&&k.maC2||'', ngay:gkV('g_ngay'), ht:gkV('g_ht'), ketQua:gkV('g_kq2'), kh:{}, pl:{}};
+  const p={doiTuong:dt, moi, khoa:k?k.khoa:'', plMa:k?k.plMa||'':'', maC2:k&&k.maC2||'', ngay:gkV('g_ngay'), ht:gkV('g_ht'), ketQua:gkV('g_kq2'), kh:{}, pl:{}, maKe:g.maKe||''};
   if(!p.ketQua) return loi('Nhập kết quả buổi gặp.');
   if(!k){ p.kh={ten:gkV('g_ten'),sdt:chuanSdt(gkV('g_sdt')),lienHe:gkV('g_lh'),tinh:gkV('g_tinh'),huyen:gkV('g_huyen'),loaiNT:gkV('g_loaiNT'),nvkd:gkV('g_nv')};
     if(nt&&!p.kh.loaiNT) return loi('Chọn phân loại Thầu/Thợ.'); if(!p.kh.ten) return loi('Nhập tên khách.'); if(!/^0\d{9}$/.test(p.kh.sdt)) return loi('SĐT phải đủ 10 số.');
     if(!p.kh.tinh||!p.kh.huyen) return loi('Chọn tỉnh và nhập huyện.'); }
   else { p.kh={ten:k.ten,tinh:k.tinh,huyen:k.huyen,lienHe:k.h.lienHe||'',sdt:k.h.sdt||chuanSdt(gkV('g_sdt')),nvkd:k.nvkd};
     if(moi&&!k.plMa&&!/^0\d{9}$/.test(p.kh.sdt)) return loi('Nhập SĐT khách (10 số).'); }
+  if($('g_dongY')&&gkV('g_sdt')){ if(!$('g_dongY').checked) return loi('Hỏi khách và tích “Khách đồng ý cho DNP lưu SĐT” trước khi lưu. Khách không đồng ý thì không ghi SĐT, chỉ lưu được khi có SĐT.'); p.dongY='CO'; p.sdtMoi=true; }
   if(!moi) p.md=gkV('g_md');
   if(moi&&!nt){
     const nhan=gkChkV('g_nhan').concat(gkV('g_nhanK')?[gkV('g_nhanK')]:[]); them('Nhãn đang bán',nhan); p.pl.doiThu=nhan.join(', ');
