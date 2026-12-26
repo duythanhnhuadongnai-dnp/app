@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="DNP Bán hàng">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v34';
+window.APP_VER = 'v35';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -582,7 +582,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     <div id="crChinh">
       <div class="segRow">
         <div class="seg"><button id="crSHS" class="on" onclick="crSeg('HS')">Danh sách</button><button id="crSPN" class="hidden" onclick="crSeg('PN')">Phân nhóm</button><button id="crSKE" onclick="crSeg('KE')">Kế hoạch chăm</button></div>
-        <button class="link" onclick="taiCR(true)">Tải lại</button>
+        <button class="link" onclick="nhBo('getCRM');taiCR(true)">Tải lại</button>
       </div>
       <button id="crGhi" onclick="gkMo()">+ Ghi nhận gặp khách</button>
       <div class="msg" id="crMsg"></div>
@@ -650,20 +650,35 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 /* APP (PWA): window.API_URL được gán trong bản app → gọi server qua mạng. Trong Apps Script → google.script.run */
 const APP = typeof window.API_URL === 'string' && window.API_URL.length > 0;
 const DEMO = !APP && (typeof google === 'undefined' || !google.script);
-const HAM_GHI = ['luuDon','xoaDon','luuDuAn','luuNhaThau','xacNhanDon','luuKhachPL','luuGapPL','duyetRotPL','themKeHoach','suaKeHoach','luuHoSoCRM','luuChamSoc','dongPhanAnh'];
+const HAM_GHI = ['luuDon','xoaDon','luuDuAn','luuNhaThau','xacNhanDon','luuKhachPL','luuGapPL','duyetRotPL','themKeHoach','suaKeHoach','luuHoSoCRM','luuChamSoc','dongPhanAnh','luuGapKhach','chotHop'];
 function call(fn, ...args){
   return new Promise((ok, fail) => {
     if (S.user && S.user.xemNhu && HAM_GHI.includes(fn)) return fail(new Error('Đang xem màn hình của '+S.user.ten+' (chỉ xem) – không nhập/sửa được. Bấm "Thoát" để về tài khoản Admin.'));
     const loi = e => { if (String(e && e.message || e).indexOf('PHIEN_HET_HAN') >= 0 && S.user && fn!=='dangNhap') { xoaPhien(); veTrangDangNhap('Phiên đăng nhập đã hết hạn hoặc mật khẩu đã thay đổi. Vui lòng đăng nhập lại.'); return; } fail(e); };
     if (APP) return fetch(window.API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}) })
-      .then(r => r.json()).then(j => j.ok ? ok(j.data) : loi(new Error(j.err)))
+      .then(r => r.json()).then(j => { if (j.ok && HAM_GHI.includes(fn)) nhDaGhi(); return j.ok ? ok(j.data) : loi(new Error(j.err)); })
       .catch(e => loi(new Error(navigator.onLine===false ? 'Mất kết nối mạng. Kiểm tra 3G/4G hoặc Wi-Fi rồi thử lại.' : 'Không kết nối được máy chủ: ' + (e.message||e))));
-    if (DEMO) return setTimeout(() => { try { ok(DEMO_API[fn](...args)); } catch(e){ loi(e); } }, 300);
-    google.script.run.withSuccessHandler(ok).withFailureHandler(loi)[fn](...args);
+    if (DEMO) return setTimeout(() => { try { const d=DEMO_API[fn](...args); if (HAM_GHI.includes(fn)) nhDaGhi(); ok(d); } catch(e){ loi(e); } }, 300);
+    google.script.run.withSuccessHandler(d => { if (HAM_GHI.includes(fn)) nhDaGhi(); ok(d); }).withFailureHandler(loi)[fn](...args);
   });
 }
 let S = { doi:null, user:null, pin:'', npps:[], c2:{}, nvkdList:[], nt:[], tinhs:[], loai:'C2', kenh:'NPP' };
 const $ = id => document.getElementById(id);
+/* Mở nhanh: hiện ngay dữ liệu lần trước lưu trên máy, đồng thời lấy bản mới ngầm rồi vẽ lại (không vẽ lại khi đang gõ / đang mở form) */
+const NH_TIEN='dnp_c1_', _nhMoi={}; let _nhGhi=0;
+function nhDaGhi(){ _nhGhi=Date.now(); Object.keys(_nhMoi).forEach(k=>delete _nhMoi[k]); }   // vừa lưu → 1 phút tới luôn lấy số mới từ máy chủ
+const nhKhoa=fn=>NH_TIEN+norm(S.user?S.user.ten:'')+'_'+fn;
+const dangGo=()=>{ const a=document.activeElement; return !!a&&['INPUT','TEXTAREA','SELECT'].includes(a.tagName); };
+function nhBo(...fns){ fns.forEach(f=>delete _nhMoi[f]); }
+function nhXoaHet(){ try{ Object.keys(localStorage).filter(k=>k.indexOf(NH_TIEN)===0).forEach(k=>localStorage.removeItem(k)); }catch(e){} Object.keys(_nhMoi).forEach(k=>delete _nhMoi[k]); }
+async function callNhanh(fn, veLai, ...args){
+  const m=_nhMoi[fn]; if(m&&Date.now()-m.t<60000) return m.d;
+  const k=nhKhoa(fn), lay=call(fn,...args).then(d=>{ _nhMoi[fn]={t:Date.now(),d}; try{ localStorage.setItem(k,JSON.stringify(d)); }catch(e){} return d; });
+  let cu=null; try{ cu=JSON.parse(localStorage.getItem(k)||'null'); }catch(e){}
+  if(!cu||Date.now()-_nhGhi<60000) return lay;
+  const ve=()=>{ if(!S.user) return; if(dangGo()) return setTimeout(ve,4000); veLai(); };
+  lay.then(ve).catch(()=>{}); return cu;
+}
 const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} },
                 set(k,v){ try{localStorage.setItem(k,v)}catch(e){} },
                 del(k){ try{localStorage.removeItem(k)}catch(e){} } };
@@ -698,7 +713,7 @@ function luuPhien(ten,tok,nho){
   store.set('so_ten',ten);
   if(nho) store.set('so_tok',tok); else store.del('so_tok');
 }
-function xoaPhien(){ store.del('so_tok'); try{ sessionStorage.removeItem('so_tok'); }catch(e){} }
+function xoaPhien(){ store.del('so_tok'); try{ sessionStorage.removeItem('so_tok'); }catch(e){} nhXoaHet(); }
 async function dangNhap(){
   const ten=$('lTen').value, mk=$('lPin').value;
   if(!ten||!mk) return msg('lMsg','err','Chọn tên và nhập mật khẩu.');
@@ -1006,7 +1021,7 @@ const ngayVN = x => x ? x.split('-').reverse().join('/') : '';
 const conNgay = (ngay, homNay) => Math.round((new Date(ngay) - new Date(homNay)) / 864e5);
 async function taiDA(){
   try{
-    const d=await call('getDuAn',S.user.ten,S.pin); S.da=d;
+    const d=await callNhanh('getDuAn',()=>{ if($('daForm')?$('daForm').classList.contains('hidden'):true) taiDA(); },S.user.ten,S.pin); if(!S.user) return; S.da=d;
     if(S.user.vaiTro!=='NVKD'){
       const nv=[...new Set(d.ds.map(x=>x.nvkd))].sort();
       $('daNv').innerHTML='<option value="">Tất cả</option>'+nv.map(n=>`<option>${n}</option>`).join('');
@@ -1310,11 +1325,13 @@ const crHoa=s=>s.charAt(0).toUpperCase()+s.slice(1);
 
 function crXoa(){ S.cr=null; S.crMoK=''; ['crThu','crList','crPanePN','crPaneKE','crCt','crNhom'].forEach(i=>$(i).innerHTML=''); $('crDem').textContent=''; $('crCt').classList.add('hidden'); $('crChinh').classList.remove('hidden'); $('crQ').value=''; $('crfNv').value=''; hideMsg('crMsg'); }
 async function taiCR(lamMoi){
-  if(S.crDang) return; S.crDang=true; if(lamMoi||!S.cr) msg('crMsg','warn','Đang tải dữ liệu khách...');
+  if(S.crDang) return; S.crDang=true; if(lamMoi===true||!S.cr) msg('crMsg','warn','Đang tải dữ liệu khách...');
   try{
-    const d=await call('getCRM',S.user.ten,S.pin,!!lamMoi); if(!S.user) return; S.cr=d;
-    S.crL=S.crL&&lamMoi?S.crL:{n:d.vaiTro==='NVKD'?'':'NPP',thieu:'',sg:'',tuan:0};
-    if(!lamMoi&&[0,5,6].includes(new Date(d.homNay+'T00:00:00').getDay())) S.crL.tuan=1;   // từ thứ 6: mở sẵn kế hoạch tuần sau
+    // lamMoi=true: bấm "Tải lại" (máy chủ tính lại cả Sell In); 'nhe': lấy bản mới sau khi lưu; không truyền: mở nhanh từ bản lưu trên máy
+    const d=lamMoi?await call('getCRM',S.user.ten,S.pin,lamMoi===true):await callNhanh('getCRM',()=>{ if($('crCt').classList.contains('hidden')) taiCR(); },S.user.ten,S.pin,false);
+    if(!S.user) return; S.cr=d; if(lamMoi){ _nhMoi.getCRM={t:Date.now(),d}; try{ localStorage.setItem(nhKhoa('getCRM'),JSON.stringify(d)); }catch(e){} }
+    const moi=!S.crL; S.crL=S.crL||{n:d.vaiTro==='NVKD'?'':'NPP',thieu:'',sg:'',tuan:0};
+    if(moi&&[0,5,6].includes(new Date(d.homNay+'T00:00:00').getDay())) S.crL.tuan=1;   // từ thứ 6: mở sẵn kế hoạch tuần sau
     $('crfNv').classList.toggle('hidden',d.vaiTro==='NVKD'); $('crfNv').innerHTML='<option value="">Tất cả NVKD</option>'+[...new Set(d.ds.map(k=>k.nvkd))].filter(String).sort().map(n=>`<option>${esc(n)}</option>`).join('');
     hideMsg('crMsg'); crVe();
   }catch(e){ msg('crMsg','err',e.message||e); }
@@ -1527,7 +1544,7 @@ const plTinhKV=t=>{ const x=(S.pl.tinhs||[]).find(o=>o.tinh===t); return x&&x.kv
 
 async function taiPL(){
   hideMsg('plMsg');
-  try{ S.pl=await call('getPipeline',S.user.ten,S.pin); plDungDS(); veViecPL(); plLocBoLoc(); veKhPL(); if(S.user.vaiTro!=='NVKD') veTQPL(); plDem(); }
+  try{ S.pl=await callNhanh('getPipeline',()=>{ if($('plFormKH').classList.contains('hidden')&&$('plFormGap').classList.contains('hidden')) taiPL(); },S.user.ten,S.pin); if(!S.user) return; plDungDS(); veViecPL(); plLocBoLoc(); veKhPL(); if(S.user.vaiTro!=='NVKD') veTQPL(); plDem(); }
   catch(e){ msg('plMsg','err',e.message||e); }
 }
 function plDungDS(){ S.plMap={}; S.pl.ds.forEach(k=>S.plMap[k.ma]=k); }
@@ -2144,13 +2161,13 @@ async function gkLuu(){
   try{ const r=await call('luuGapKhach',S.user.ten,S.pin,p); S.gk=null; S.pl=null; S.da=null; S.crMoK='';
     msg('crMsg','ok',`Đã ghi nhận gặp ${r.ten}.${p.choHop?' Đã đưa vào danh sách chờ họp.':''}${r.gioiThieu&&r.gioiThieu.length?' Đã thêm: '+r.gioiThieu.join(', ')+'.':''}`);
     $('crCt').classList.add('hidden'); $('crChinh').classList.remove('hidden'); window.scrollTo(0,0);
-    await Promise.all([taiPL(),taiCR(true),taiDA()]); const i=S.cr?S.cr.ds.findIndex(x=>x.khoa===r.khoa||(r.plMa&&x.plMa===r.plMa)):-1; if(i>=0) crMo(i); if(S.ch) taiCH();
+    nhBo('getCRM','getPipeline','getDuAn','getChoHop'); taiPL(); if(nt) taiDA(); if(S.ch) taiCH(); await taiCR('nhe'); const i=S.cr?S.cr.ds.findIndex(x=>x.khoa===r.khoa||(r.plMa&&x.plMa===r.plMa)):-1; if(i>=0&&!S.gk) crMo(i);
   }catch(e){ b.disabled=false; msg('g_msg','err',e.message||e); }
 }
 
 /* ---------- Chờ họp tuần/tháng (Hôm nay) ---------- */
 const chDuoc=()=>S.user&&(S.user.vaiTro==='BLD'||S.user.vaiTro==='ADMIN'||norm(S.user.ten)==='duy thanh');
-async function taiCH(){ if(!chDuoc()) return; try{ S.ch=await call('getChoHop',S.user.ten,S.pin); }catch(e){ S.ch={ds:[],chot:false,loi:e.message||String(e)}; } if(!$('tabHN').classList.contains('hidden')) veHN(); }
+async function taiCH(){ if(!chDuoc()) return; try{ S.ch=await callNhanh('getChoHop',taiCH,S.user.ten,S.pin); }catch(e){ S.ch={ds:[],chot:false,loi:e.message||String(e)}; } if(!$('tabHN').classList.contains('hidden')) veHN(); }
 function chThe(){ if(!S.ch||!S.ch.ds.length) return ''; const a=S.ch.ds;
   return hnThe('cam','Chờ họp tuần/tháng thảo luận',a.length,a.slice(0,3).map(x=>`<b>${esc(x.ten)}</b> (${CR_N[x.dt]||x.dt}) – ${esc(x.nvkd)} · ${ngayVN(x.ngay)}`).join('<br>')+(a.length>3?`<br><i>… và ${a.length-3} mục khác</i>`:''),S.ch.chot?'Chốt việc sau họp':'Xem danh sách',"chMo()"); }
 function chMo(){ S.chMo=true; veCH(); $('chBox').scrollIntoView({block:'start'}); }
@@ -2164,7 +2181,7 @@ function veCH(){ const el=$('chBox'); if(!el) return; if(!S.chMo||!S.ch||!S.ch.d
       <button onclick="chChot(${j},this)">Chốt việc</button>`:''}</div>`).join('')}<div class="msg" id="chMsg"></div></div>`; }
 async function chChot(j,b){ const x=S.ch.ds[j], o={ketLuan:gkV('ch_kl'+j),viec:gkV('ch_v'+j),nguoiLam:gkV('ch_n'+j),han:gkV('ch_h'+j)};
   if(!o.viec||!o.nguoiLam||!o.han) return msg('chMsg','err','Chốt việc phải đủ: việc – người làm – hạn.');
-  b.disabled=true; try{ S.ch=await call('chotHop',S.user.ten,S.pin,x.ma,o); S.pl=null; taiPL(); veHN(); veCH(); const t='Đã chốt việc cho '+x.ten+' và báo '+o.nguoiLam+'.'; if($('chMsg')) msg('chMsg','ok',t); else $('chBox').innerHTML=`<div class="msg ok">${esc(t)}</div>`; }
+  b.disabled=true; try{ S.ch=await call('chotHop',S.user.ten,S.pin,x.ma,o); nhBo('getPipeline','getCRM','getChoHop'); taiPL(); veHN(); veCH(); const t='Đã chốt việc cho '+x.ten+' và báo '+o.nguoiLam+'.'; if($('chMsg')) msg('chMsg','ok',t); else $('chBox').innerHTML=`<div class="msg ok">${esc(t)}</div>`; }
   catch(e){ b.disabled=false; msg('chMsg','err',e.message||e); } }
 async function gkTuPL(ma){ moTab('CR'); if(!S.cr) await taiCR(); const k=S.cr&&S.cr.ds.find(x=>x.plMa===ma); if(k){ S.crMoK=''; gkMo(k.khoa); } else { moTab('PL'); plMoGap(ma); } }
 async function crSuaNT(sdt){ crDongCt(); moTab('NT'); if(!S.nb) await taiNB(); moFormNB(sdt); }
