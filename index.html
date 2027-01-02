@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Hệ Thống Bán Hàng DNP">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v64.7';
+window.APP_VER = 'v64.8';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -1031,8 +1031,9 @@ const hetPhien=e=>String(e&&e.message||e).indexOf('PHIEN_HET_HAN')>=0;
 function vaoCapNhat(ten,tok,d){
   if(!S.user||S.pin!==tok) return; vaoLuu(ten,d);
   if(d.user.vaiTro!==S.user.vaiTro||JSON.stringify([d.user.vt,d.user.q,d.user.doi])!==JSON.stringify([S.user.vt,S.user.q,S.user.doi])||d.user.ten!==S.user.ten||(d.user.xemNhu||'')!==(S.user.xemNhu||'')) return vaoForm(ten,tok,d);
-  const doi=['npps','nvkdList'].some(k=>JSON.stringify(d[k])!==JSON.stringify(S[k]));
-  S.tb=d.tb; tbGac(); ['npps','c2','nvkdList','ngungKH','ngungC2','nt','tinhs','dsXem'].forEach(k=>{ S[k]=d[k]; }); S.nt=S.nt||[]; S.tinhs=S.tinhs||[];
+  const doi=['npps','nvkdList'].some(k=>JSON.stringify(d[k])!==JSON.stringify(S[k])), doiNS=JSON.stringify([d.nvNS,d.nvNghi])!==JSON.stringify([S.nvNS,S.nvNghi]);
+  S.tb=d.tb; tbGac(); ['npps','c2','nvkdList','ngungKH','ngungC2','nt','tinhs','dsXem','nvNS','nvNghi'].forEach(k=>{ S[k]=d[k]; }); S.nt=S.nt||[]; S.tinhs=S.tinhs||[];
+  if(doiNS&&S.user.vaiTro!=='NVKD'){ const v=$('fNvkd').value; $('fNvkd').innerHTML='<option value="">Tất cả</option>'+nvDs(S.nvkdList).map(n=>`<option>${n}</option>`).join(''); $('fNvkd').value=v; }
   veDsNT(); if(doi&&!$('fNpp').value) locNPP(); if(JSON.stringify(d.ganDay)!==JSON.stringify(S.ganDay)) veGanDay(d.ganDay);
 }
 /* san: dữ liệu đã có sẵn; null: bắt buộc hỏi máy chủ (đổi chế độ xem) */
@@ -1049,9 +1050,9 @@ async function vaoForm(ten, tok, san){
     $('pLogin').classList.add('hidden'); $('pDoiMK').classList.add('hidden'); $('pForm').classList.remove('hidden'); $('btnOut').classList.remove('hidden');
     $('fNgay').value = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
     $('fNgay').max = $('fNgay').value;
-    $('fNvkd').innerHTML = (d.user.vaiTro!=='NVKD'?'<option value="">Tất cả</option>':'') + d.nvkdList.map(n=>`<option>${n}</option>`).join('');
+    $('fNvkd').innerHTML = (d.user.vaiTro!=='NVKD'?'<option value="">Tất cả</option>':'') + nvDs(d.nvkdList).map(n=>`<option>${n}</option>`).join('');
     $('fNvkd').disabled = d.user.vaiTro==='NVKD';
-    veDsNT(); locNPP(); chonLoai('C2'); veGanDay(d.ganDay);
+    veDsNT(); locNPP(); chonLoai('C2'); veGanDay(d.ganDay); plGoiY();
     const nv=qM('si')<3; $('tbDB').textContent=nv?'Sell Out':'Dashboard'; $('dbSI').classList.toggle('hidden',nv); $('dbSO').classList.toggle('hidden',nv); S.soK=nv&&qM('xh')&&!d.user.asm?'NV':qM('so')?'TQ':'NV'; $('soNV').classList.toggle('hidden',!qM('xh')); $('soTQ').classList.toggle('hidden',!qM('so'));
     S.tt=qTabs(d.user.vaiTro); $('tbKQ').textContent=qM('kq')<2?'Kết quả của tôi':'KPIs'; S.kqDoi=0; S.nhomTab={};
     $('bNav').classList.remove('hidden'); document.body.classList.add('coNav');
@@ -1438,12 +1439,12 @@ async function nsLuuForm(){
   if(nv){ o.nhom=asm?'KV':$('ns_nhom').value==='KV'?'NPP':$('ns_nhom').value; o.muc=kqSo($('ns_muc').value); o.tinh=lay('ns_tinh'); o.npp=lay('ns_npp'); if(!(o.muc>0)||o.muc>100) return loi('Nhập mức thưởng theo triệu đồng, VD 6.','ns_muc'); if(!asm&&!o.tinh.length) return loi('Chọn ít nhất 1 tỉnh.','ns_tinh'); }
   const ch=nv?o.npp.map(v=>[v,S.ns.ds.find(y=>y.npp.includes(v)&&y.ten!==o.ten)]).filter(a=>a[1]):[];
   if(ch.length&&!await tbHoi(`Chuyển NPP sang ${o.ten}?\n\n${ch.map(a=>a[0]+': từ '+a[1].ten).join('\n')}\n\nSell In các tháng trước vẫn tính cho người cũ. Sell In tháng này tính cho ${o.ten}.`,'Chuyển')) return;
-  $('nsLuu').disabled=true; msg('nsMsg','warn','Đang lưu...'); try{ const kqL=await call('luuNhanSu',S.user.ten,S.pin,o); nsMo(moi?`Đã thêm ${o.ten}. Mật khẩu tạm: ${kqL&&kqL.mk||''} (dùng trong 3 ngày). Ghi lại và nhắn riêng, đăng nhập lần đầu sẽ phải đổi.${nv?' Nhớ giao target trong phần Sửa KPI.':''}`:`Đã cập nhật ${o.ten}.${ch.length?` Đã chuyển ${ch.length} NPP.`:''}`); S.kq=null; }catch(e){ msg('nsMsg','err',e.message||e); $('nsLuu').disabled=false; }
+  $('nsLuu').disabled=true; msg('nsMsg','warn','Đang lưu...'); try{ const kqL=await call('luuNhanSu',S.user.ten,S.pin,o); nvLamMoi(); nsMo(moi?`Đã thêm ${o.ten}. Mật khẩu tạm: ${kqL&&kqL.mk||''} (dùng trong 3 ngày). Ghi lại và nhắn riêng, đăng nhập lần đầu sẽ phải đổi.${nv?' Nhớ giao target trong phần Sửa KPI.':''}`:`Đã cập nhật ${o.ten}.${ch.length?` Đã chuyển ${ch.length} NPP.`:''}`); S.kq=null; }catch(e){ msg('nsMsg','err',e.message||e); $('nsLuu').disabled=false; }
 }
 async function nsChoNghi(){
   const x=S.nsX, ngay=$('ns_nghi').value, nhan=$('ns_nhan').value; if(!ngay) return msg('nsNMsg','err','Chọn ngày nghỉ.'); if(!nhan) return msg('nsNMsg','err','Chọn người nhận bàn giao.');
   if(!await tbHoi(`Cho ${x.ten} nghỉ từ ${ngayVN(ngay)}?\n\n${ngay>S.ns.homNay?'Tới ngày đó app sẽ chuyển':'Chuyển ngay'} ${x.npp.length} NPP và toàn bộ khách sang ${nhan}, khóa tài khoản ${x.ten}. Sell In tháng nghỉ tính cho ${nhan}.`,'Xác nhận')) return;
-  $('nsNghi').disabled=true; try{ const r=await call('nghiNhanSu',S.user.ten,S.pin,{ten:x.ten,ngay,nhan}); nsMo(r.tt==='XONG'?`Đã bàn giao ${x.ten} sang ${nhan}.`:r.tt==='CHO SO'?`Đã khóa tài khoản ${x.ten}. Khách sẽ tự chuyển sang ${nhan} khi Bravo có số của tháng này.`:`Đã hẹn ${x.ten} nghỉ từ ${ngayVN(ngay)}.`); }catch(e){ msg('nsNMsg','err',e.message||e); $('nsNghi').disabled=false; }
+  $('nsNghi').disabled=true; try{ const r=await call('nghiNhanSu',S.user.ten,S.pin,{ten:x.ten,ngay,nhan}); nvLamMoi(); nsMo(r.tt==='XONG'?`Đã bàn giao ${x.ten} sang ${nhan}.`:r.tt==='CHO SO'?`Đã khóa tài khoản ${x.ten}. Khách sẽ tự chuyển sang ${nhan} khi Bravo có số của tháng này.`:`Đã hẹn ${x.ten} nghỉ từ ${ngayVN(ngay)}.`); }catch(e){ msg('nsNMsg','err',e.message||e); $('nsNghi').disabled=false; }
 }
 /* ---------- VỊ TRÍ + PHÂN QUYỀN (chỉ anh Thanh) ---------- */
 /* Mức: 0 Không · 1 Của mình · 2 Đội mình (NVKD thuộc khu vực quản lý) · 3 Tất cả. Loại: s = chọn phạm vi, d = duyệt (không có "Của mình"), b = Có/Không */
@@ -1506,7 +1507,7 @@ async function pqThemLuu(){
   try{ S.pq=await call('themViTri',S.user.ten,S.pin,{ten,mau:mau.ma}); S.pqDoi=false; LUI.sach(); pqVe(S.pq.vt[S.pq.vt.length-1].ma,`Đã thêm vị trí ${ten}. Kiểm tra lại từng quyền.`); }catch(e){ msg('ptMsg','err',e.message||e); }
 }
 async function pqXoa(){ const v=nsVT_(S.pqMa); if(nsGiu(v.ma).length) return nsTB('err',`Còn người giữ vị trí ${v.ten}. Đổi vị trí cho họ trước.`); if(!await tbHoi(`Xóa vị trí ${v.ten}?`,'Xóa')) return; try{ S.pq=await call('xoaViTri',S.user.ten,S.pin,v.ma); S.pqDoi=false; LUI.sach(); pqDs(); nsTB('ok',`Đã xóa vị trí ${v.ten}.`); }catch(e){ nsTB('err',e.message||e); } }
-async function nsHuy(){ const x=S.nsX; if(!await tbHoi(`Hủy lịch nghỉ của ${x.ten}?`,'Hủy lịch')) return; try{ await call('huyNghiNS',S.user.ten,S.pin,x.ten); nsMo(`Đã hủy lịch nghỉ của ${x.ten}.`); }catch(e){ msg('nsNMsg','err',e.message||e); } }
+async function nsHuy(){ const x=S.nsX; if(!await tbHoi(`Hủy lịch nghỉ của ${x.ten}?`,'Hủy lịch')) return; try{ await call('huyNghiNS',S.user.ten,S.pin,x.ten); nvLamMoi(); nsMo(`Đã hủy lịch nghỉ của ${x.ten}.`); }catch(e){ msg('nsNMsg','err',e.message||e); } }
 /* ---------- Sell Out theo NVKD: thứ hạng (mọi vai trò) ---------- */
 function soMo(k){ S.soK=k; ['TQ','NV'].forEach(x=>{ $('so'+x).classList.toggle('on',x===k); $('soPane'+x).classList.toggle('hidden',x!==k); }); if(k==='TQ'){ if(!S.so||cu(S.soLuc,SO_PHUT)) taiSO(!!S.so); } else taiNVK(); }
 async function taiNVK(){
@@ -1602,8 +1603,9 @@ function chonNPP(){
   $('fKv').value=n?n.kv:''; $('fTinh').value=n?n.tinh:''; $('ttHint').textContent='';
   if(n && S.loai==='NT' && !$('fNtTinh').value && !$('fNtTinh').disabled) $('fNtTinh').value=(S.tinhs.find(t=>norm(t.tinh)===norm(n.tinh))||{}).tinh||'';
   if(n && S.user.vaiTro==='ADMIN' && !$('fNvkd').value) {/* giữ "Tất cả" */}
-  const c2=(n&&S.c2[n.npp])||[];
-  $('dsC2').innerHTML=c2.map(c=>`<option value="${c.ten.replace(/"/g,'&quot;')}">${c.quan||''}</option>`).join('');
+  const c2=(n&&S.c2[n.npp])||[], plC2=n?plgC2(n.npp).filter(k=>!c2.some(c=>norm(c.ten)===norm(k.ten))):[];
+  $('dsC2').innerHTML=c2.map(c=>`<option value="${c.ten.replace(/"/g,'&quot;')}">${c.quan||''}</option>`).join('')
+    +plC2.map(k=>`<option value="${esc(k.ten)}">Pipeline · ${esc(k.huyen||k.tinh)}</option>`).join('');
   kiemTraC2();
 }
 /* ===== Viết hoa chữ cái đầu cho tên KH, khu vực, công trình ===== */
@@ -1633,9 +1635,10 @@ function kiemTraC2(){
   const npp=$('fNpp').value, v=$('fC2').value;
   const ds=S.c2[npp]||[];
   if(!npp||!v.trim()){ $('c2Badge').innerHTML=''; $('c2Hint').textContent=npp?`${ds.length} C2/Đại lý trong danh sách của NPP này`:''; $('boxQuan').classList.add('hidden'); return; }
-  const co=ds.find(c=>norm(c.ten)===norm(v));
-  $('c2Badge').innerHTML= co?'<span class="badge b-old">Có trong DS</span>':'<span class="badge b-new">C2/ĐẠI LÝ MỚI</span>';
-  $('c2Hint').textContent= co?(co.quan?`Quận/Huyện: ${co.quan}`:''):'Chưa có trong danh sách – khi lưu sẽ tự thêm vào "Data C2_Sell Out".';
+  const co=ds.find(c=>norm(c.ten)===norm(v)), pl=co?null:plgC2Khop();
+  $('c2Badge').innerHTML= co?'<span class="badge b-old">Có trong DS</span>':pl?'<span class="badge b-old">KHÁCH PIPELINE</span>':'<span class="badge b-new">C2/ĐẠI LÝ MỚI</span>';
+  if(pl&&!$('fQuan').value&&pl.huyen) $('fQuan').value=pl.huyen;
+  $('c2Hint').textContent= co?(co.quan?`Quận/Huyện: ${co.quan}`:''):pl?plgMoTa(pl)+' – lưu đơn sẽ thêm vào "Data C2_Sell Out" và chuyển khách sang Đơn đầu.':'Chưa có trong danh sách – khi lưu sẽ tự thêm vào "Data C2_Sell Out".';
   $('boxQuan').classList.toggle('hidden',!!co);
 }
 function dinhDangTien(el){
@@ -1690,8 +1693,33 @@ function chonKenh(k){
   kiemTraNT();
   if(tt) capNhatDiaBan(); else chonNPP();
 }
+/* ===== v64.8: ô giao NVKD lấy theo tab Nhân sự =====
+   = NVKD đang làm (Nhân sự) + người đang gắn trên dữ liệu; bỏ người đã nghỉ, trừ giá trị đang lưu trên bản ghi. NVKD chỉ thấy danh sách như cũ. */
+function nvLamMoi(){ if(S.user) call('dangNhap',S.user.ten,S.pin).then(m=>vaoCapNhat(S.user.ten,S.pin,m)).catch(()=>{}); }   // sau khi sửa Nhân sự: cập nhật ngay các ô NVKD
+function nvDs(them,giu){
+  const nghi=new Set((S.nvNghi||[]).map(norm)), m={};
+  [...(S.user&&S.user.vaiTro!=='NVKD'?S.nvNS||[]:[]),...(them||[])].filter(n=>n&&!nghi.has(norm(n))).concat([].concat(giu||[]).filter(Boolean)).forEach(n=>{ const k=norm(n); if(!m[k]) m[k]=n; });
+  return Object.values(m).sort((a,b)=>a.localeCompare(b));
+}
+/* ===== v64.8: gợi ý tên khách từ Pipeline (Nhập đơn, Target, Gặp khách) ===== */
+async function plGoiY(moi){
+  if(!S.user) return [];
+  if(moi) nhBo('getPLGoiY');
+  try{ S.plg=await callNhanh('getPLGoiY',()=>{ const m=_nhMoi.getPLGoiY; if(m){ S.plg=m.d; plgVe(); } },S.user.ten,S.pin)||[]; }catch(e){ S.plg=S.plg||[]; }
+  plgVe(); return S.plg;
+}
+const plgDs=loai=>(S.plg||[]).filter(k=>loai.includes(k.loai));
+const plgTen=(loai,ten)=>{ const n=norm(ten||''); return n?plgDs(loai).find(k=>norm(k.ten)===n):null; };
+const plgSdt=sdt=>sdt?plgDs(['NT']).find(k=>k.sdt===sdt&&!S.nt.some(x=>x.sdt===sdt)):null;
+const plgMoTa=k=>`Khách Pipeline ${k.ma} · ${plGdTen(k)}${k.nvkd?' · NVKD '+k.nvkd:''}`;
+const plgC2=npp=>{ const n=S.npps.find(x=>x.npp===npp); return plgDs(['C2']).filter(k=>!/^C2-\d+$/.test(k.nppHT||'')&&(k.nppLk?norm(k.nppLk)===norm(npp):!!(n&&norm(n.nvkd)===norm(k.nvkd)))); };
+const plgC2Khop=()=>{ const v=norm($('fC2').value||''); return v?plgC2($('fNpp').value).find(k=>norm(k.ten)===v):null; };
+const plgOptNPP=()=>plgDs(['NPP']).filter(k=>!k.nppHT).map(k=>`<option value="${esc(k.ten)}">Pipeline · ${esc(k.tinh)} · ${esc(k.nvkd||'')}</option>`).join('');
+function plgVe(){ try{ if($('fNpp')) chonNPP(); veDsNT(); }catch(e){} }
 function veDsNT(){
-  $('dsNT').innerHTML=S.nt.map(x=>`<option value="${x.sdt}">${x.ten.replace(/"/g,'&quot;')} · ${LOAI_NT_TXT[x.loai]||x.loai} · ${x.tinh}</option>`).join('');
+  const co=new Set(S.nt.map(x=>x.sdt)), pl=plgDs(['NT']).filter(k=>k.sdt&&!co.has(k.sdt));
+  $('dsNT').innerHTML=S.nt.map(x=>`<option value="${x.sdt}">${x.ten.replace(/"/g,'&quot;')} · ${LOAI_NT_TXT[x.loai]||x.loai} · ${x.tinh}</option>`).join('')
+    +pl.map(k=>`<option value="${k.sdt}">${esc(k.ten)} · Pipeline · ${esc(k.tinh)}</option>`).join('');
 }
 function ntHienTai(){ const sdt=chuanSdt($('fSdt').value); return S.nt.find(x=>x.sdt===sdt); }
 function kiemTraNT(){
@@ -1707,6 +1735,10 @@ function kiemTraNT(){
     if($('fNtTen').disabled){ ['fNtTen','fNtLoai','fNtQuan','fNtTinh','fMst','fDauMoi','fChucVu','fDiaChiNT'].forEach(id=>$(id).value=''); }
     khoa(false); ctyToggle('f');
     if(!v.trim()){ $('ntBadge').innerHTML=''; $('ntHint').textContent=`${S.nt.length} Nhà thầu/Thợ trong danh sách`; }
+    else if(/^0\d{9}$/.test(sdt)&&plgSdt(sdt)){ const k=plgSdt(sdt);   // v64.8: Thầu/Thợ đang theo đuổi trên Pipeline
+      if(!$('fNtTen').value) $('fNtTen').value=k.ten; if(!$('fNtQuan').value&&k.huyen) $('fNtQuan').value=k.huyen;
+      if([...$('fNtTinh').options].some(o=>o.value===k.tinh)) $('fNtTinh').value=k.tinh;   // tỉnh của khách theo Pipeline
+      $('ntBadge').innerHTML='<span class="badge b-old">KHÁCH PIPELINE</span>'; $('ntHint').textContent=plgMoTa(k)+' – chọn Phân loại; lưu đơn sẽ thêm vào danh sách Thầu/Thợ và chuyển khách sang Có đơn.'; }
     else if(/^0\d{9}$/.test(sdt)){ $('ntBadge').innerHTML='<span class="badge b-new">KHÁCH MỚI</span>'; $('ntHint').textContent='Chưa có trong danh sách – nhập Tên, Phân loại, Tỉnh, Quận/Huyện; khi lưu sẽ tự thêm vào "Data Nha Thau_Sell Out".'; }
     else { $('ntBadge').innerHTML=''; $('ntHint').textContent='SĐT gồm 10 số, bắt đầu bằng 0.'; }
   }
@@ -1785,7 +1817,7 @@ function moFormDA(ma){
   $('boxDaTT').classList.toggle('hidden',!x);
   const ds=S.user.vaiTro==='NVKD'?S.tinhs.filter(t=>t.nvkd.some(n=>qX('khs',n))):S.tinhs;
   $('dTinh').innerHTML='<option value="">— Chọn tỉnh —</option>'+ds.map(t=>`<option>${t.tinh}</option>`).join('');
-  const nvs=[...new Set(S.tinhs.flatMap(t=>t.nvkd))].sort();
+  const nvs=nvDs(S.tinhs.flatMap(t=>t.nvkd));
   $('daNvkd').innerHTML='<option value="">— Tự gán theo tỉnh —</option>'+nvs.map(n=>`<option>${n}</option>`).join('');
   $('boxDaNvkd').classList.toggle('hidden',S.user.vaiTro!=='ADMIN');
   $('dCT').value=x?x.congTrinh:''; $('dDiaChi').value=x?x.diaChi:''; $('dLoaiCT').value=x?x.loaiCT:''; doiGiaiDoan(x?x.giaiDoan:'');
@@ -1812,8 +1844,10 @@ function kiemTraNTDA(){
     $('daNtHint').textContent=ntMoTa(nt);
   }else{
     if($('dTenNT').dataset.auto){ ['dTenNT','dLoaiNT','dMst','dDauMoi','dChucVu','dDiaChiNT'].forEach(id=>$(id).value=''); }
-    $('daNtBadge').innerHTML=/^0\d{9}$/.test(sdt)?'<span class="badge b-new">KHÁCH MỚI</span>':'';
-    $('daNtHint').textContent=!v.trim()?'Gõ SĐT để tìm Nhà thầu/Thợ đã có':/^0\d{9}$/.test(sdt)?'Khách mới – nhập Tên, Phân loại; khi lưu sẽ thêm vào "Data Nha Thau_Sell Out".':'SĐT gồm 10 số, bắt đầu bằng 0.';
+    const pk=/^0\d{9}$/.test(sdt)?plgSdt(sdt):null;   // v64.8: Thầu/Thợ đang theo đuổi trên Pipeline
+    if(pk){ if(!$('dTenNT').value) $('dTenNT').value=pk.ten; if(!$('dQuan').value&&pk.huyen) $('dQuan').value=pk.huyen; if(!$('dTinh').value&&[...$('dTinh').options].some(o=>o.value===pk.tinh)) $('dTinh').value=pk.tinh; }
+    $('daNtBadge').innerHTML=pk?'<span class="badge b-old">KHÁCH PIPELINE</span>':/^0\d{9}$/.test(sdt)?'<span class="badge b-new">KHÁCH MỚI</span>':'';
+    $('daNtHint').textContent=!v.trim()?'Gõ SĐT để tìm Nhà thầu/Thợ đã có':pk?plgMoTa(pk)+' – chọn Phân loại; lưu sẽ thêm vào danh sách Thầu/Thợ và chuyển khách sang Có dự án.':/^0\d{9}$/.test(sdt)?'Khách mới – nhập Tên, Phân loại; khi lưu sẽ thêm vào "Data Nha Thau_Sell Out".':'SĐT gồm 10 số, bắt đầu bằng 0.';
   }
   $('dTenNT').dataset.auto=nt?'1':'';
   ctyToggle('d'); goiYNvDA();
@@ -1844,9 +1878,11 @@ async function luuDA(){
   if(p.trangThai==='MAT DON' && !p.lyDo.trim()) return msg('daFMsg','err','Mất đơn: ghi lý do.');
   $('btnDaLuu').disabled=true; $('btnDaLuu').textContent='Đang lưu...';
   try{
+    if(!p.ma){ const pk=S.nt.some(x=>x.sdt===chuanSdt(p.sdt))?null:plgSdt(chuanSdt(p.sdt)); if(pk) p.plMa=pk.ma; }   // v64.8
     const r=await call('luuDuAn',p);
     if(r.ntMoi){ S.nt.push(r.ntMoi); veDsNT(); S.nb=null; }
-    dongFormDA(); taiDA(); msg('daMsg','ok',(r.moi?'Đã thêm dự án ':'Đã cập nhật dự án ')+r.ma);
+    if(r.plLK){ S.pl=null; plGoiY(true); }
+    dongFormDA(); taiDA(); msg('daMsg','ok',(r.moi?'Đã thêm dự án ':'Đã cập nhật dự án ')+r.ma+(r.plLK?` · Pipeline ${r.plLK.ma}: ${r.plLK.gdMoi!==r.plLK.gdCu?'chuyển sang '+plGdTen({loai:'NT',gd:r.plLK.gdMoi}):'đã ghi lịch sử'}`:''));
   }catch(e){ msg('daFMsg','err',e.message||e); }
   $('btnDaLuu').disabled=false; $('btnDaLuu').textContent='Lưu dự án';
 }
@@ -1892,7 +1928,7 @@ function moFormNB(sdt){
   const ds=S.user.vaiTro==='NVKD'?S.tinhs.filter(t=>t.nvkd.some(n=>qX('khs',n))):S.tinhs;
   $('nTinh').innerHTML='<option value="">— Chọn tỉnh —</option>'+ds.map(t=>`<option>${t.tinh}</option>`).join('');
   if(x && ![...$('nTinh').options].some(o=>o.value===x.tinh)) $('nTinh').insertAdjacentHTML('beforeend',`<option>${x.tinh}</option>`);
-  const nvs=[...new Set(S.tinhs.flatMap(t=>t.nvkd))].sort();
+  const nvs=nvDs(S.tinhs.flatMap(t=>t.nvkd),x&&x.nvkd);
   $('nNvkd').innerHTML='<option value="">— Tự gán theo tỉnh —</option>'+nvs.map(n=>`<option>${n}</option>`).join('');
   $('boxNbNvkd').classList.toggle('hidden',S.user.vaiTro!=='ADMIN');
   $('nLoai').value=x?x.loai:''; $('nSdt').value=x?x.sdt:''; $('nSdt').readOnly=!!x; $('nTen').value=x?x.ten:'';
@@ -1957,6 +1993,7 @@ async function luu(xacNhanTrung){
             sdt:$('fSdt').value, tenNT:$('fNtTen').value, phanLoai:$('fNtLoai').value, tinhNT:$('fNtTinh').value, quanNT:$('fNtQuan').value, congTrinh:$('fCT').value,
             mst:$('fMst').value, dauMoi:$('fDauMoi').value, chucVu:$('fChucVu').value, diaChiNT:$('fDiaChiNT').value,
             maDA:laNT?$('fDA').value:'', suaKey:S.sua?S.sua.key:'' };
+  if(!S.sua){ const pl=laNT?(ntHienTai()?null:plgSdt(chuanSdt(p.sdt))):plgC2Khop(); if(pl) p.plMa=pl.ma; }   // v64.8: khách chọn từ Pipeline
   if(!p.ngay) return msg('fMsg','err','Chưa chọn ngày đơn.');
   if(!tt && !p.npp) return msg('fMsg','err','Chưa chọn NPP.');
   if(!laNT){
@@ -1984,6 +2021,7 @@ async function luu(xacNhanTrung){
       if(r.daCapNhat) taiDA();
       if(r.c2Moi){ (S.c2[p.npp]=S.c2[p.npp]||[]).push({ten:p.c2.trim(),quan:p.quan.trim()}); chonNPP(); }
       if(r.ntMoi){ S.nt.push(r.ntMoi); veDsNT(); }
+      if(r.plLK){ msg('fMsg','ok',$('fMsg').textContent+` · Pipeline ${r.plLK.ma}: ${r.plLK.gdMoi!==r.plLK.gdCu?'chuyển sang '+plGdTen({loai:laNT?'NT':'C2',gd:r.plLK.gdMoi}):'đã ghi lịch sử'}`); S.pl=null; plGoiY(true); }
       lamMoiForm(); S.nb=null;
       if(r.sua) huySua(true);
       veGanDay(r.ganDay); (laNT?$('fSdt'):$('fC2')).focus();
@@ -2372,7 +2410,7 @@ function plMoKhach(ma){
   const k=ma?S.plMap[ma]:null; S.pkMa=ma||'';
   $('pkTitle').textContent=k?'Sửa khách: '+k.ten:'Thêm khách vào pipeline';
   plOpt('pkTinh',[['','— Chọn tỉnh —'],...S.pl.tinhs.map(t=>t.tinh).sort().map(t=>[t,t])]);
-  const nvs=[...new Set([...(S.nvkdList||[]),...S.pl.ds.map(x=>x.nvkd)])].filter(String).sort();
+  const nvs=nvDs([...(S.nvkdList||[]),...S.pl.ds.filter(x=>x.tt==='DANG').map(x=>x.nvkd)],k&&k.nvkd);
   plOpt('pkNv',[['','— Chọn NVKD —'],...nvs.map(n=>[n,n])]);
   $('pkNvBox').classList.toggle('hidden',S.user.vaiTro==='NVKD');
   plOpt('pkNppLk',[['','— Chưa rõ —'],...(S.npps||[]).map(n=>[n.npp,n.npp])]);
@@ -2783,6 +2821,13 @@ const gkChkV=id=>$(id)?[...$(id).querySelectorAll('input:checked')].map(c=>c.val
 const gkV=id=>$(id)?String($(id).value||'').trim():'';
 function gkTim(){ const q=timK($('g_q').value), ds=q.length<2?[]:S.cr.ds.filter(k=>!k.ngung&&timK([k.ten,k.h.sdt,k.huyen,k.tinh,k.npp].join(' ')).includes(q)).slice(0,8);
   $('g_kq').innerHTML=ds.map(k=>`<button class="sec gkKq" onclick="gkMo('${esc(k.khoa)}')"><b>${esc(k.ten)}</b><span>${CR_N[k.nhom]} · ${esc(k.tinh)} · ${GK_TT.find(t=>t[0]===crTT(k))[1]}</span></button>`).join('')||(q.length>=2?'<div class="hint">Không thấy – bấm "Khách chưa có trong danh sách".</div>':''); }
+/* v64.8: tên gợi ý (khách đang mua + khách Pipeline) và cảnh báo tạo trùng khách */
+const gkDL=nhom=>[...new Set((S.cr&&S.cr.ds||[]).filter(k=>!k.ngung&&nhom.includes(k.nhom)).map(k=>k.ten))].sort().map(t=>`<option value="${esc(t)}">`).join('');
+function gkTrung(){
+  const e=$('g_trung'); if(!e) return; const q=timK(gkV('g_ten')), dt=S.gk&&S.gk.dt;
+  const ds=q.length<3?[]:(S.cr.ds||[]).filter(k=>!k.ngung&&(!dt||k.nhom===dt)&&(timK(k.ten)===q||timK(k.ten).includes(q)||q.includes(timK(k.ten)))).slice(0,4);
+  e.innerHTML=ds.length?`<div class="hint" style="color:#b25e00;margin-top:6px">Đã có khách tên gần giống – chọn để ghi tiếp vào khách đó, tránh tạo trùng:</div>`+ds.map(k=>`<button type="button" class="sec gkKq" onclick="gkMo('${esc(k.khoa)}')"><b>${esc(k.ten)}</b><span>${CR_N[k.nhom]} · ${esc(k.tinh)} · ${GK_TT.find(t=>t[0]===crTT(k))[1]}</span></button>`).join(''):'';
+}
 function gkMoi(){ S.gk={k:null,dt:'',moi:true,da:[{}],gt:[],tao:true}; gkVe(); }
 function gkDT(dt){ S.gk.dt=dt; gkVe(); }
 function gkVe(){
@@ -2804,10 +2849,10 @@ function gkVe(){
   if(!k){
     h+=`<div class="grpT">Thông tin khách</div>
       ${nt?`<label>Phân loại *</label><select id="g_loaiNT">${gkOpt(Object.entries(LOAI_NT_TXT),'', '— Chọn —')}</select>`:''}
-      <label>Tên ${dt==='NPP'?'công ty / NPP':nt?'thầu / thợ':'cửa hàng'} *</label><input id="g_ten">
+      <label>Tên ${dt==='NPP'?'công ty / NPP':nt?'thầu / thợ':'cửa hàng'} *</label><input id="g_ten" oninput="gkTrung()" autocomplete="off"><div id="g_trung"></div>
       <div class="row"><div><label>SĐT${dt==='NPP'?' *':''}</label><input id="g_sdt" type="tel" inputmode="numeric" placeholder="10 số"></div><div><label>${nt?'Đầu mối / người quyết định':'Người quyết định'}</label><input id="g_lh" placeholder="Tên, chức vụ"></div></div>${dt!=='NPP'?`<label class="chkL"><input type="checkbox" id="g_dongY">Khách đồng ý cho DNP lưu SĐT và thông tin liên hệ</label><div class="hint">Khách không đồng ý: để trống SĐT, vẫn lưu được khách.${nt?' Dự án khi đó chỉ ghi trong nhật ký, chưa vào tab Dự án.':''}</div>`:''}
       <div class="row"><div><label>Tỉnh *</label><select id="g_tinh">${gkOpt((S.pl&&S.pl.tinhs||[]).map(t=>t.tinh),'', '— Chọn —')}</select></div><div><label>Huyện / TX *</label><input id="g_huyen"></div></div>
-      ${vt==='ADMIN'?`<label>NVKD phụ trách</label><select id="g_nv">${gkOpt(nguoi,'','Theo tỉnh')}</select>`:''}`;
+      ${vt==='ADMIN'?`<label>NVKD phụ trách</label><select id="g_nv">${gkOpt(nvDs(),'','Theo tỉnh')}</select>`:''}`;
   } else if(moi&&nt&&/^PL:/.test(k.khoa)){
     h+=`<label>Phân loại (cần khi có SĐT)</label><select id="g_loaiNT">${gkOpt(Object.entries(LOAI_NT_TXT),'', '— Chọn —')}</select>`;
   }
@@ -2822,7 +2867,7 @@ function gkVe(){
     h+=`<div class="grpT">Sản phẩm và giá đang bán</div><label>Nhãn ống đang bán</label>${gkChk('g_nhan',PL_DOITHU)}<input id="g_nhanK" placeholder="Nhãn khác (nếu có)">
       <label>Giá nhập theo nhãn (CK % so bảng giá niêm yết + giá nhập 2 mã bán chạy)</label>
       ${[0,1].map(j=>`<div class="gkGia"><select id="g_gn${j}">${gkOpt(PL_DOITHU.concat(['Khác']),'', 'Nhãn')}</select><input id="g_gc${j}" type="number" inputmode="decimal" placeholder="CK %"><input id="g_gq${j}a" placeholder="Mã 1, VD D27"><input id="g_gg${j}a" type="number" inputmode="numeric" placeholder="Giá đ"><input id="g_gq${j}b" placeholder="Mã 2, VD D60"><input id="g_gg${j}b" type="number" inputmode="numeric" placeholder="Giá đ"></div>`).join('')}`;
-    if(dt==='C2') h+=`<div class="row"><div><label>Đang lấy hàng qua NPP nào</label><input id="g_nppDang" placeholder="Tên NPP / đại lý cấp 1"></div><div><label>Dự kiến bán DNP qua NPP</label><select id="g_nppLk">${gkOpt(S.pl&&S.pl.npps||[],p.nppLk||(k&&k.npp)||'','— Chọn —')}</select></div></div>`;
+    if(dt==='C2') h+=`<div class="row"><div><label>Đang lấy hàng qua NPP nào</label><input id="g_nppDang" placeholder="Tên NPP / đại lý cấp 1" list="g_dlNPP" autocomplete="off"><datalist id="g_dlNPP">${gkDL(['NPP'])}</datalist></div><div><label>Dự kiến bán DNP qua NPP</label><select id="g_nppLk">${gkOpt(S.pl&&S.pl.npps||[],p.nppLk||(k&&k.npp)||'','— Chọn —')}</select></div></div>`;
     else h+=`<div class="grpT">Tiêu chí NPP</div><div class="chk"><label><input type="checkbox" id="g_tcNhan" ${p.nhan?'checked':''}>Đang phân phối nhãn tương đương</label><label><input type="checkbox" id="g_kho" ${p.kho?'checked':''}>Có kho</label><label><input type="checkbox" id="g_xe" ${p.xe?'checked':''}>Có xe giao</label></div>
       <div class="row"><div><label>Số cửa hàng / C2</label><input id="g_soCH" type="number" inputmode="numeric" min="0" value="${p.soCH||''}"></div><div><label>Doanh thu tiềm năng (tỷ/tháng)</label><input id="g_dtTN" type="number" inputmode="decimal" step="0.01" min="0" value="${p.dtTN||''}"></div></div>
       <label>Khả năng hợp tác</label>${gkSeg('g_hopTac',['Cao','Trung bình','Thấp'])}`;
@@ -2844,7 +2889,7 @@ function gkVe(){
       ${g.da.length<3?'<button class="link" onclick="gkThemDA()">+ Thêm dự án</button>':''}`;
     if(moi) h+=`<div class="grpT">Vật tư và kênh mua</div><label>Ai quyết định vật tư</label>${gkSeg('g_quyet',GK_QUYET)}
       <label>Nhãn ống đang dùng</label>${gkChk('g_nhan',PL_DOITHU)}<input id="g_nhanK" placeholder="Nhãn khác / lý do chọn nhãn này">
-      <div class="row"><div><label>Đang lấy hàng ở C2 nào</label><input id="g_c2Dang"></div><div><label>Dự kiến cung ứng DNP qua</label><input id="g_c2Du" placeholder="C2 / NPP"></div></div>`;
+      <div class="row"><div><label>Đang lấy hàng ở C2 nào</label><input id="g_c2Dang" list="g_dlC2" autocomplete="off"><datalist id="g_dlC2">${gkDL(['C2'])}</datalist></div><div><label>Dự kiến cung ứng DNP qua</label><input id="g_c2Du" placeholder="C2 / NPP" list="g_dlC2N" autocomplete="off"><datalist id="g_dlC2N">${gkDL(['C2','NPP'])}</datalist></div></div>`;
     else h+=`<label>Sản lượng so với trước</label>${gkSeg('g_sl',['Tăng','Giữ','Giảm'])}
       <div class="grpT">Giới thiệu thợ / thầu khác</div>${g.gt.map((x,j)=>`<div class="row"><div><input id="g_gtT${j}" placeholder="Tên"></div><div><input id="g_gtS${j}" type="tel" inputmode="numeric" placeholder="SĐT"></div></div>`).join('')}
       ${g.gt.length<3?'<button class="link" onclick="gkThemGT()">+ Thêm người được giới thiệu</button>':''}`;
@@ -4368,7 +4413,7 @@ const TG=(()=>{
   function moChuyen(npp,y){ const r=dong().find(x=>x.npp===npp); if(!r) return; const n=thNay(); let tu=Math.max(0,Math.min(11,n)); if(!cong(r.m.slice(tu))) return tbBao(`${r.ten||r.npp} không còn target từ tháng ${tu+1} để chuyển.`); F={ct:true,r,ten:r.ten||r.npp,tu,nhan:[{k:'',ten:'',nvkd:r.nvkd||'',so:cong(r.m.slice(tu))}],y:y===undefined?window.scrollY:y}; veChuyen(); window.scrollTo(0,0); }
   const conC=()=>mot(cong(F.r.m.slice(F.tu))), giuC=()=>mot(conC()-cong(F.nhan.map(x=>x.so||0)));
   function veChuyen(){
-    const r=F.r, n=thNay(), het=Math.max(0,Math.min(12,n)), ds=dong().filter(x=>x.tinh===r.tinh&&x.npp!==r.npp&&!x.ngung&&!laCho(x)), nv=[...new Set([D.rsm,...D.asm.map(a=>a.ten),...Object.keys(D.nv)])].sort(), op=(a,v)=>a.map(([x,t])=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(t)}</option>`).join(''), th=mot(cong(r.m.slice(0,het))-cong((r.t||khong()).slice(0,het)));
+    const r=F.r, n=thNay(), het=Math.max(0,Math.min(12,n)), ds=dong().filter(x=>x.tinh===r.tinh&&x.npp!==r.npp&&!x.ngung&&!laCho(x)), nv=nvDs([D.rsm,...D.asm.map(a=>a.ten),...Object.keys(D.nv)]), op=(a,v)=>a.map(([x,t])=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(t)}</option>`).join(''), th=mot(cong(r.m.slice(0,het))-cong((r.t||khong()).slice(0,het)));
     o().innerHTML=`<button class="qtVe" data-t="ve">‹ Target ${D.nam}</button><div class="qtDau"><h2>Chuyển target</h2></div><div class="msg" id="tgMsg" role="status"></div>
       <div class="card"><div class="kqTeam" style="margin:0"><div><span>NPP bỏ lại</span><b style="font-size:17px">${esc(F.ten)}</b><span>${esc(r.tinh||'Chưa có tỉnh')}</span></div><div><span>Target từ T${F.tu+1}</span><b>${ty(conC(),3)} tỷ</b></div></div>
         <label for="tgTu">Chuyển từ tháng</label><select id="tgTu">${T12.filter(j=>(r.mo||j>=Math.min(11,Math.max(0,n)))&&cong(r.m.slice(j))>0).map(j=>`<option value="${j}"${j===F.tu?' selected':''}>Tháng ${j+1} đến tháng 12: ${ty(cong(r.m.slice(j)),3)} tỷ</option>`).join('')}</select>
@@ -4394,9 +4439,10 @@ const TG=(()=>{
   }
   function veSua(){
     if(F.ct) return veChuyen();
-    const nv=[...new Set([D.rsm,...D.asm.map(a=>a.ten),...Object.keys(D.nv)])].sort(), dc=F.moi||(F.r&&(F.r.mo||F.r.moi)), nam=cong(F.m), op=(a,v)=>a.map(([x,t])=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(t)}</option>`).join('');
+    if(!S.plg) plGoiY().then(()=>{ const d=$('tgPLds'); if(d) d.innerHTML=plgOptNPP(); });
+    const nv=nvDs([D.rsm,...D.asm.map(a=>a.ten),...Object.keys(D.nv)]), dc=F.moi||(F.r&&(F.r.mo||F.r.moi)), nam=cong(F.m), op=(a,v)=>a.map(([x,t])=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(t)}</option>`).join('');
     o().innerHTML=`<button class="qtVe" data-t="ve">‹ Target ${D.nam}</button><div class="qtDau"><h2>${esc(F.ten)}</h2></div><div class="msg" id="tgMsg" role="status"></div>
-      ${dc?`<div class="card"><label for="tgTen" style="margin-top:0">Tên NPP hoặc khách</label><input id="tgTen" value="${esc(F.npp)}" autocomplete="off" placeholder="VD: NPP mới Tây Ninh"><div class="row" style="margin-top:14px"><div><label for="tgTinh">Tỉnh</label><select id="tgTinh"><option value="">Chọn tỉnh</option>${op(D.tinhs.map(t=>[t.tinh,t.tinh]),F.tinh)}</select></div><div><label for="tgNv">NVKD</label><select id="tgNv"><option value="">Chưa có NVKD</option>${op(nv.map(x=>[x,x]),F.nvkd)}</select></div></div><div class="hint">Khi khách này đã có trong danh sách NPP với đúng tên, tỉnh và NVKD tự lấy theo danh sách.</div></div>`:F.nhom?`<div class="thBao">Số mới được chia cho ${F.so} NPP bên dưới, giữ tỷ trọng từng NPP trong từng tháng.</div>`:`<div class="hint" style="margin:-4px 0 12px">${esc([F.tinh,F.nvkd||'Chưa có NVKD'].join(' · '))}</div>`}
+      ${dc?`<div class="card"><label for="tgTen" style="margin-top:0">Tên NPP hoặc khách</label><input id="tgTen" value="${esc(F.npp)}" autocomplete="off" placeholder="Gõ tên NPP đang theo đuổi trên Pipeline, hoặc VD: NPP mới Tây Ninh" list="tgPLds"><datalist id="tgPLds">${plgOptNPP()}</datalist><div class="hint" id="tgPLh">${(k=>k?esc(plgMoTa(k))+' – target năm sẽ hiện trên thẻ Pipeline.':'')(plgTen(['NPP'],F.npp))}</div><div class="row" style="margin-top:14px"><div><label for="tgTinh">Tỉnh</label><select id="tgTinh"><option value="">Chọn tỉnh</option>${op(D.tinhs.map(t=>[t.tinh,t.tinh]),F.tinh)}</select></div><div><label for="tgNv">NVKD</label><select id="tgNv"><option value="">Chưa có NVKD</option>${op(nv.map(x=>[x,x]),F.nvkd)}</select></div></div><div class="hint">Khi khách này đã có trong danh sách NPP với đúng tên, tỉnh và NVKD tự lấy theo danh sách.</div></div>`:F.nhom?`<div class="thBao">Số mới được chia cho ${F.so} NPP bên dưới, giữ tỷ trọng từng NPP trong từng tháng.</div>`:`<div class="hint" style="margin:-4px 0 12px">${esc([F.tinh,F.nvkd||'Chưa có NVKD'].join(' · '))}</div>`}
       <div class="card"><label for="tgCa" style="margin-top:0">Cả năm (tỷ đồng)</label><div class="thO"><input id="tgCa" inputmode="decimal" autocomplete="off" value="${tyO(nam)}"><em>tỷ</em></div><div class="hint">Sửa số năm thì 12 tháng đổi theo tỷ trọng đang có. Hoặc sửa từng tháng bên dưới.</div>
         <div class="tg12">${T12.map(j=>`<div><label for="tg_${j}">Tháng ${j+1}</label><input id="tg_${j}" data-j="${j}" inputmode="decimal" autocomplete="off" value="${tyO(F.m[j])}"></div>`).join('')}</div><button type="button" class="link" data-t="chuan" style="padding:14px 0 0">Chia lại 12 tháng theo tỷ trọng KHKD</button><div class="hint">T1 10%, T2 5%, T3 và T4 10%, T5 và T6 6%, T7 và T8 5%, T9 8%, T10 9%, T11 và T12 13%.</div></div>
       ${F.nhom?'':`<div class="card"><label for="tgGiu" style="margin-top:0">Target tỉnh ${esc(F.tinh||'')}</label><select id="tgGiu"><option value="1"${F.giu?' selected':''}>Giữ cố định, bù trừ trong tỉnh</option><option value="0"${F.giu?'':' selected'}>Đổi target tỉnh theo số mới</option></select><div class="hint" id="tgKH"></div></div>`}
@@ -4409,7 +4455,9 @@ const TG=(()=>{
   function docO(e){ if(F.ct) return docC(e); docO_(e); if(F&&!F.nhom) veKH(); }
   function docO_(e){ if(e.id==='tgGiu'){ F.giu=e.value==='1'; } else if(e.id==='tgCa'){ const x=doc(e.value); if(isNaN(x)) return bao('err','Nhập số tỷ đồng, ví dụ 12,5.'); hideMsg('tgMsg'); F.m=chia(x,cong(F.m)?F.m:cong(F.goc)?F.goc:CHUAN); T12.forEach(j=>{ $('tg_'+j).value=tyO(F.m[j]); }); }
     else if(e.dataset.j!==undefined){ const x=doc(e.value); if(isNaN(x)) return bao('err',`Tháng ${+e.dataset.j+1}: nhập số tỷ đồng, ví dụ 1,25.`); hideMsg('tgMsg'); F.m[+e.dataset.j]=x; $('tgCa').value=tyO(cong(F.m)); }
-    else if(e.id==='tgTen'){ F.npp=e.value; } else if(e.id==='tgTinh'){ F.tinh=e.value; const l=o().querySelector('label[for=tgGiu]'); if(l) l.textContent='Target tỉnh '+F.tinh; } else if(e.id==='tgNv') F.nvkd=e.value; }
+    else if(e.id==='tgTen'){ F.npp=e.value; const k=plgTen(['NPP'],e.value), h=$('tgPLh');   // v64.8: NPP trên Pipeline → tự điền tỉnh, NVKD
+      if(k){ const a=$('tgTinh'), b=$('tgNv'); if(a&&[...a.options].some(x=>x.value===k.tinh)){ a.value=k.tinh; F.tinh=k.tinh; const l=o().querySelector('label[for=tgGiu]'); if(l) l.textContent='Target tỉnh '+F.tinh; } if(b&&k.nvkd&&[...b.options].some(x=>x.value===k.nvkd)){ b.value=k.nvkd; F.nvkd=k.nvkd; } }
+      if(h) h.textContent=k?plgMoTa(k)+' – target năm sẽ hiện trên thẻ Pipeline.':''; } else if(e.id==='tgTinh'){ F.tinh=e.value; const l=o().querySelector('label[for=tgGiu]'); if(l) l.textContent='Target tỉnh '+F.tinh; } else if(e.id==='tgNv') F.nvkd=e.value; }
   function dat(r,m,p){ if(r.moi) Object.assign(r,{m},p||{}); else { const g=D.rows.find(x=>x.npp===r.npp), y={...(sua[r.npp]||{}),m,...(p||{})}; if(!p&&!y.ten&&y.tinh===undefined&&JSON.stringify(g.m)===JSON.stringify(m)) delete sua[r.npp]; else sua[r.npp]=y; } }
   /* chia số mới của 1 nhóm xuống các NPP */
   function datNhom(rs,m){ const M=rs.map(()=>khong()); T12.forEach(j=>{ const a=chia(m[j],cong(rs.map(r=>r.m[j]))?rs.map(r=>r.m[j]):rs.map(r=>cong(r.m))); a.forEach((x,i)=>{ M[i][j]=Math.max(0,x); }); }); rs.forEach((r,i)=>dat(r,M[i])); }
@@ -4427,6 +4475,7 @@ const TG=(()=>{
   function dong_(){ const y=F?F.y:0; F=null; LUI.sach(); ve(); window.scrollTo(0,y); }
   async function luu(b){
     const ds=Object.keys(sua).map(k=>{ const r=D.rows.find(x=>x.npp===k), x=sua[k]; return {ma:r.ma,npp:x.ten||r.npp,tinh:x.tinh===undefined?r.tinh:x.tinh,nvkd:x.nvkd===undefined?r.nvkd:x.nvkd,m:x.m}; }).filter(x=>x.ma||cong(x.m)).concat(them.map(x=>({ma:'',npp:x.npp,tinh:x.tinh,nvkd:x.nvkd,m:x.m})));
+    ds.forEach(x=>{ const k=plgTen(['NPP'],x.npp); if(k&&!k.nppHT) x.plMa=k.ma; });   // v64.8: tên trùng khách NPP trên Pipeline → liên kết
     const t0=cong(D.rows.map(r=>cong(r.m))), t1=cong(dong().map(r=>cong(r.m))), MT=mt===null?D.mt:mt, l=mot(MT-t1); const gT=a=>a.reduce((q,r)=>{ const k=r.tinh||'Chưa phân tỉnh'; q[k]=mot((q[k]||0)+cong(r.m)); return q; },{}), A=gT(D.rows), B=gT(dong()), dT=[...new Set([...Object.keys(A),...Object.keys(B)])].filter(k=>Math.abs((A[k]||0)-(B[k]||0))>.05); const ly=await tbHoi(`Lưu target ${D.nam}?\n\nTổng đã giao: ${ty(t0,3)} → ${ty(t1,3)} tỷ${l?`\n${l>0?'Còn chưa giao':'Giao vượt'} ${ty(Math.abs(l),3)} tỷ so với mục tiêu ${ty(MT)} tỷ`:''}\n${ds.length} NPP thay đổi${Object.keys(bo).length?`, bỏ ${Object.keys(bo).length} dòng`:''}\n${dT.length?`Target tỉnh đổi: ${dT.slice(0,5).map(k=>`${k} ${ty(A[k]||0,3)} → ${ty(B[k]||0,3)} tỷ`).join('; ')}${dT.length>5?` và ${dT.length-5} tỉnh khác`:''}`:'Target khu vực và tỉnh giữ nguyên'}`,'Lưu','Hủy','Lý do (không bắt buộc)'); if(ly===null) return;
     b.disabled=true; b.textContent='Đang lưu...'; try{ const d=await call('luuTarget',S.user.ten,S.pin,{nam:D.nam,ver:D.ver,mt:mt===null?null:mt,sua:ds,xoa:Object.keys(bo),lyDo:[ly.trim(),...nhat].filter(Boolean).join('; ')}); D=d; luc=Date.now(); xoaNhap(); S.kq=null; ve(); bao('ok','Đã lưu target. Dashboard và phần giao KPI lấy theo số mới.'); window.scrollTo(0,0); }catch(e){ ve(); bao('err',e.message||e); window.scrollTo(0,0); }
   }
