@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Hệ Thống Bán Hàng DNP">
 <script>
 window.API_URL = 'https://script.google.com/macros/s/AKfycbwtV0LoP6YWacn4oQe4kJs3_LQQROxBssfzrhNjzGNLkqqW4kocQtqYs-cIWzVkWOcgZQ/exec';
-window.APP_VER = 'v64.4';
+window.APP_VER = 'v64.5';
 window.FB_CFG = {"apiKey": "AIzaSyD2aCbP39akeWdUlU2FoAmBP13M1Zf-gP4", "authDomain": "dnp-ban-hang.firebaseapp.com", "projectId": "dnp-ban-hang", "storageBucket": "dnp-ban-hang.firebasestorage.app", "messagingSenderId": "747145676839", "appId": "1:747145676839:web:cd0a984e5349874b3e6602"};
 window.FB_VAPID = 'BEEYJ3z5uNicQcSoI-RH48bxRoJ5hWuL_EpIPo3a1BqZv7qU0sZiNOjfOwAnvn9VhiInwpEsjqfCshKN0Lr-BMM';
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -2697,6 +2697,8 @@ function veDT(){
 const TK_PH={HDPE:'Gõ mã hoặc tên ống HDPE, VD: D110 PN10',PVC:'Gõ mã hoặc tên ống uPVC/PPR, VD: D27 1.6',PK:'Gõ mã ERP, mã Bravo hoặc tên phụ kiện, VD: co 90 D60'};
 const boDau = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
 S.tk={};
+/* chuẩn hóa để tìm: bỏ dấu, 6,6 = 6.6, D110mm = D110, "d110 x 6.6" = "d110x6.6" */
+const tkGon=s=>boDau(s).replace(/(\d),(?=\d)/g,'$1.').replace(/(\d)\s*mm\b/g,'$1').replace(/pn\s+(?=\d)/g,'pn'), tkChuan=s=>{ const t=tkGon(s); return t+' '+t.replace(/\s*x\s*(?=\d)/g,'x'); };
 async function chonTK(k){
   ['HDPE','PVC','PK'].forEach(x=>$('tk'+x).classList.toggle('on',x===k));
   S.tkNhom=k; $('tkBox').classList.remove('hidden'); hideMsg('tkMsg');
@@ -2706,7 +2708,7 @@ async function chonTK(k){
     $('tkInfo').textContent='Đang tải dữ liệu tồn kho...';
     try{
       const d=await call('getTonKho',S.user.ten,S.pin,k);
-      d.rows.forEach(r=>{ if(r[4]==='=') r[4]=r[1]; while(r.length<9) r.push(0); r.push(boDau(r.slice(0,5).join(' '))); });
+      d.rows.forEach(r=>{ if(r[4]==='=') r[4]=r[1]; while(r.length<9) r.push(0); const t=(d.bv||{})[r[3]]||''; r.push(tkChuan((k==='PK'?'':'ong nhua ')+r.slice(0,5).join(' ')+' '+t)); r.push(t.charAt(0)==='~'?'':t); });
       S.tk[k]=d;
     }catch(e){ msg('tkMsg','err',e.message||e); $('tkInfo').textContent=''; return; }
   }
@@ -2715,14 +2717,13 @@ async function chonTK(k){
 const so1 = v => Number(v||0).toLocaleString('vi-VN',{maximumFractionDigits:1});
 function timTK(){
   const d=S.tk[S.tkNhom]; if(!d) return;
-  const tu=boDau($('tkQ').value).split(/\s+/).filter(Boolean), con=$('tkCon').checked;
-  if(!tu.length){ $('tkKQ').innerHTML='<div class="hint" style="padding:4px 4px 12px">Nhập mã hoặc tên hàng để tra cứu.</div>'; return; }
+  const tu=tkGon($('tkQ').value).split(/\s+/).filter(t=>t&&t!=='x'), con=$('tkCon').checked;
   const ong=S.tkNhom!=='PK', ton=r=>ong?r[7]:r[6];
-  const kq=d.rows.filter(r=>(!con||ton(r)>0) && tu.every(t=>r[9].includes(t))).sort((a,b)=>b[8]-a[8]);
-  $('tkKQ').innerHTML=`<div class="hint" style="padding:0 4px 8px">${kq.length} mã phù hợp${kq.length>100?' · hiện 100 mã tồn nhiều nhất':''}</div>`+
-    (MT()&&kq.length?mtBang([['Tên hàng'],['Mã ERP'],['Mã Bravo'],['Loại'],['Tồn','so'],['ĐVT'],['Trọng lượng (kg)','so']],kq.slice(0,100).map(r=>({o:[`<b>${esc(r[2])}</b>`,esc(r[1]),esc(r[3]||'—'),esc(r[0]||''),`<b class="${ton(r)>0?'':'mo'}">${so1(ton(r))}</b>`,ong?'m':esc(r[5]||''),so1(r[8])]}))):'')||kq.slice(0,100).map(r=>`<div class="tkItem${ton(r)>0?'':' het'}"><b>${r[2]}</b><div class="ma">${r[1]} · Bravo ${r[3]||'—'}${r[0]?' · '+r[0]:''}</div>
+  const hop=d.rows.filter(r=>tu.every(t=>r[9].includes(t))), kq=hop.filter(r=>!con||ton(r)>0).sort((a,b)=>b[8]-a[8]);
+  $('tkKQ').innerHTML=`<div class="hint" style="padding:0 4px 8px">${kq.length} mã ${tu.length?'phù hợp':con?'còn tồn':'trong nhóm'}${kq.length>100?' · hiện 100 mã tồn nhiều nhất':''}</div>`+
+    ((MT()&&kq.length?mtBang([['Tên hàng'],['Mã ERP'],['Mã Bravo'],['Loại'],['Tồn','so'],['ĐVT'],['Trọng lượng (kg)','so']],kq.slice(0,100).map(r=>({o:[`<b>${esc(r[2])}</b>${r[10]?`<small>${esc(r[10])}</small>`:''}`,esc(r[1]),esc(r[3]||'—'),esc(r[0]||''),`<b class="${ton(r)>0?'':'mo'}">${so1(ton(r))}</b>`,ong?'m':esc(r[5]||''),so1(r[8])]}))):'')||kq.slice(0,100).map(r=>`<div class="tkItem${ton(r)>0?'':' het'}"><b>${r[2]}</b><div class="ma">${r[1]} · Bravo ${r[3]||'—'}${r[0]?' · '+r[0]:''}</div>${r[10]?`<div class="ma">${esc(r[10])}</div>`:''}
       <div class="so">${ong?`<span>Tồn cuối: <b>${so1(r[7])}</b> m</span>`:`<span>Tồn: <b>${so1(r[6])}</b> ${r[5]||''}</span>`}<span><b>${so1(r[8])}</b> kg</span></div></div>`).join('')
-    || '<div class="hint" style="padding:4px">Không tìm thấy mã phù hợp.</div>';
+    || (con&&hop.length?`<div class="card hnTrong">Có ${hop.length} mã khớp tên nhưng đã hết tồn.<br><button class="sec" style="margin-top:10px" onclick="$('tkCon').checked=false;timTK()">Hiện mã hết tồn</button></div>`:'<div class="hint" style="padding:4px">Không tìm thấy mã nào. Thử gõ ngắn hơn, ví dụ: D110 6.6</div>'));
 }
 /* ================= KHÁCH HÀNG: tình trạng + 1 form GHI NHẬN GẶP KHÁCH ================= */
 /* Tình trạng: MOI = đang mở ở Pipeline / chưa có đơn · MUA = đang mua · NGU = ngủ đông · ROT = đã rớt / chờ duyệt rớt */
@@ -3818,10 +3819,10 @@ const QT=(()=>{
     KH:{t:'Khách hàng',goi:'Tìm mã, tên, tỉnh, NVKD',c:x=>[x.ma,x.dt,x.tk,x.tinh,x.nvkd,LOAI[x.loai]].join(' '),d:x=>[esc(x.loai==='KHACH LE'?x.dt:x.tk),`${esc(x.ma)} · ${esc(LOAI[x.loai]||x.loai)}${x.tinh?' · '+esc(x.tinh):''}`,x.nvkd?`<small>${esc(x.nvkd)}</small>`:'']},
     SP:{t:'Sản phẩm',goi:'Tìm mã, tên hàng, nhóm',them:'Thêm sản phẩm',c:x=>[x.ma,x.ten,x.n1,x.n2,x.n3].join(' '),d:x=>[esc(x.ten),`${esc(x.ma)} · ${esc(x.n3)}${x.ds==='NO'?' · không tính doanh số':''}`,x.tl?so(x.tl)+' kg':'<small>chưa có kg</small>']},
     GIA:{t:'Bảng giá',goi:'Tìm tên hàng, quy cách. VD: K2 D60',them:'Thêm mã giá',c:x=>x.full+' '+x.ten,d:x=>[esc(x.full),x.moi?`Giá mới ${so(x.moi)} đ, chờ duyệt`:'',`${so(x.gia)} đ`]},
-    DM:{t:'Định mức tồn kho',goi:'Tìm mã Bravo, tên hàng',c:x=>[x.ma,x.ten,x.nhom].join(' '),d:x=>[esc(x.ten),`${esc(x.ma)} · quy cách ${esc(x.qc)}`,`${so(x.dd)}<small>MT ${so(x.mt)} · Chung ${so(x.chung)}</small>`]}
+    DM:{t:'Định mức tồn kho',goi:'Tìm mã Bravo, tên hàng',them:'Thêm mã',c:x=>[x.ma,x.ten,x.nhom].join(' '),d:x=>[esc(x.ten),`${esc(x.ma)} · quy cách ${esc(x.qc)}`,`${so(x.dd)}<small>MT ${so(x.mt)} · Chung ${so(x.chung)}</small>`]}
   };
   async function veDS(l){ loc=''; them=HET; const c=DS[l], chu=q().chu, sua=l!=='DM'||chu;
-    o().innerHTML=ve1(c.t)+(l==='GIA'&&q().gia.n?theGia():'')+`<div class="card"><input id="qtQ" type="search" autocomplete="off" placeholder="${c.goi}" aria-label="Tìm">${c.them?`<div class="qtN"><button class="sec qtNho" data-v="them">${c.them}</button>${l==='GIA'?'<button class="sec qtNho" data-v="mau">Tải mẫu Excel</button>':''}</div>`:''}${l==='GIA'||l==='DM'&&chu?`${l==='DM'?'<button class="sec qtNho" data-v="mau">Tải mẫu Excel</button>':''}<button class="sec qtNho" data-v="nhapXL">Nhập từ Excel</button><input type="file" id="qtTep" accept=".xlsx,.xls" class="hidden" aria-label="Chọn file Excel">`:''}${l==='DM'?`<div class="hint">Số lớn là định mức Đất Đỏ, dùng để cảnh báo.${sua?'':' Chỉ anh Thanh sửa được.'}</div>`:''}</div><div id="qtDs"><div class="card hnTrong">Đang tải...</div></div>`;
+    o().innerHTML=ve1(c.t)+(l==='GIA'&&q().gia.n?theGia():'')+`<div class="card"><input id="qtQ" type="search" autocomplete="off" placeholder="${c.goi}" aria-label="Tìm">${c.them&&(l!=='DM'||chu)?`<div class="qtN"><button class="sec qtNho" data-v="them">${c.them}</button>${l==='GIA'?'<button class="sec qtNho" data-v="mau">Tải mẫu Excel</button>':''}</div>`:''}${l==='GIA'||l==='DM'&&chu?`${l==='DM'?'<button class="sec qtNho" data-v="mau">Tải mẫu Excel</button>':''}<button class="sec qtNho" data-v="nhapXL">Nhập từ Excel</button><input type="file" id="qtTep" accept=".xlsx,.xls" class="hidden" aria-label="Chọn file Excel">`:''}${l==='DM'?`<div class="hint">Số lớn là định mức Đất Đỏ, dùng để cảnh báo.${sua?'':' Chỉ anh Thanh sửa được.'}</div>`:''}</div><div id="qtDs"><div class="card hnTrong">Đang tải...</div></div>`;
     try{ if(!ds[l]) ds[l]=await goi('getQTDs',l); if(man===l) veDong(); }catch(e){ if($('qtDs')) $('qtDs').innerHTML=''; tb('err',e.message||e); } }
   function veDong(){ const c=DS[man], t=kd(loc).split(/\s+/).filter(String), a=ds[man].map((x,i)=>[x,i]).filter(([x])=>{ const h=kd(c.c(x)); return t.every(w=>h.includes(w)); }), sua=man!=='DM'||q().chu;
     $('qtDs').innerHTML=(a.length?`<div class="hint" style="margin:0 0 6px">${so(a.length)} mục</div><div class="qtMs">${a.slice(0,them).map(([x,i])=>{ const r=c.d(x); return `<button class="qtM" data-v="sua" data-i="${i}"${sua?'':' style="cursor:default"'}><span><b>${r[0]}</b>${r[1]?`<small>${r[1]}</small>`:''}</span><span class="p">${r[2]||''}</span>${sua?'<i>›</i>':''}</button>`; }).join('')}</div>`:'<div class="card hnTrong">Không tìm thấy.</div>')+(a.length>them?`<button class="sec" data-v="nua">Hiện thêm</button>`:''); }
@@ -3847,13 +3848,26 @@ const QT=(()=>{
     } else if(l==='GIA'){
       h=moi?`<label for="qG">Nhóm giá</label><select id="qG">${Object.entries({K2:'Ống uPVC K2',C25:'Ống uPVC C2.5',TS:'Ống uPVC thủy sản',KG:'Ống khoan giếng',BC:'Ống bơm cát',HD:'Ống HDPE',PR:'Ống PPR',PKK2:'Phụ kiện uPVC K2',PKD:'Phụ kiện uPVC dày',PKM:'Phụ kiện uPVC mỏng',PKPR:'Phụ kiện PPR',PKHD:'Phụ kiện HDPE'}).map(([k,v])=>opt(k,v,'')).join('')}</select><label for="qTen">Tên hàng (phụ kiện)</label><input id="qTen" placeholder="Để trống nếu là ống"><div class="row"><div><label for="qSz">Quy cách</label><input id="qSz" placeholder="D60 x 2.0mm"></div><div><label for="qBar">Áp suất (bar)</label><input id="qBar" inputmode="decimal"></div></div><div class="row"><div><label for="qGia">Giá chưa VAT</label><input id="qGia" inputmode="numeric"></div><div><label for="qTl">Kg/m</label><input id="qTl" inputmode="decimal"></div></div>`
         :`<b>${esc(x.full)}</b>${dongS('Giá đang áp dụng',so(x.gia)+' đ')}<label for="qGia">Giá mới chưa VAT</label><input id="qGia" inputmode="numeric" value="${x.moi?so(x.moi):''}"><div class="hint" id="qPt"></div>${x.moi?'<button class="link" data-v="boGia" style="padding:6px 0">Bỏ giá mới này</button>':''}`;
-    } else h=`<b>${esc(x.ten)}</b><div class="hint">${esc(x.ma)} · quy cách ${esc(x.qc)} · ${esc(x.dvt)}</div>${[['dd','Đất Đỏ'],['mt','Miền Trung'],['chung','Chung']].map(([k,t])=>`<div class="qtCk"><label for="q_${k}">${t}</label><input id="q_${k}" inputmode="decimal" value="${String(x[k]).replace('.',',')}"></div>`).join('')}`;
-    const T={KH:moi?'Gán khách mới':'Sửa khách',SP:moi?'Thêm sản phẩm':'Sửa sản phẩm',GIA:moi?'Thêm mã giá':'Nhập giá mới',DM:'Sửa định mức'};
-    o().innerHTML=ve1(T[l],F.ve)+`<div class="card">${h}<div class="msg err" id="qLoi" role="alert" style="display:none"></div><button data-v="luu">${l==='GIA'?(q().chu?'Lưu vào giá chờ duyệt':'Gửi anh Thanh duyệt'):l==='DM'?'Lưu':nut}</button></div>`; capNhatForm();
+    } else if(moi) h=!x.ma?`<label for="qTim">Mã Bravo hoặc tên hàng</label><input id="qTim" type="search" autocomplete="off" placeholder="VD: D60 PN9, TO-PV-IS-0040"><div class="hint">Gõ từ 3 ký tự. Tìm trong tồn kho và danh mục sản phẩm.</div><div id="qKq" style="margin-top:10px"></div>`
+      :`<b>${esc(x.ten)}</b><div class="hint">${esc(x.ma)} · tính theo ${x.dvt==='Mét'?'mét':'cái'} <button class="link" data-v="doiDM" style="padding:4px 6px">Chọn mã khác</button></div>${x.trong?'':'<div class="msg warn">Mã này chưa có trong báo cáo tồn kho, nên app sẽ báo Đỏ đến khi có tồn.</div>'}${x.co.length?`<div class="msg warn">Mã này đang có định mức cho quy cách ${esc(x.co.map(so).join(', '))} m. Thêm quy cách khác thì app so tồn riêng từng quy cách.</div>`:''}
+      <label for="qNh">Nhóm hàng</label><select id="qNh">${opt('','Chọn nhóm hàng',x.nhom)}${['uPVC-K2','uPVC-KG','HDPE','PPR','PK uPVC','PK uPVC-K2','PK PPR','PK HDPE','Keo'].map(n=>opt(n,n,x.nhom)).join('')}</select>
+      <div class="row"><div><label for="qQc">${x.dvt==='Mét'?'Số mét mỗi cây/cuộn':'Số cái mỗi thùng'}</label><input id="qQc" inputmode="decimal" value="${x.dvt==='Mét'?String((x.dai.find(d=>!x.co.includes(d[0]))||[''])[0]).replace('.',','):'1'}"></div><div><label for="qKg">Kg mỗi ${x.dvt==='Mét'?'mét':'cái'}</label><input id="qKg" inputmode="decimal" value="${x.kg?String(x.kg).replace('.',','):''}"></div></div>${x.dai.length>1?`<div class="hint">Tồn đang có: ${x.dai.slice(0,5).map(d=>`loại ${so(d[0])} m còn ${so(d[1])} m`).join(', ')}.</div>`:''}
+      <b style="display:block;margin:16px 0 2px">Định mức tồn, tính bằng ${x.dvt==='Mét'?'mét':'cái'}</b>${[['dd','Đất Đỏ'],['mt','Miền Trung'],['chung','Chung']].map(([k,t])=>`<div class="qtCk"><label for="q_${k}">${t}</label><input id="q_${k}" inputmode="decimal"${k==='chung'?' placeholder="Tự cộng"':''}></div>`).join('')}<div class="hint" id="qDmX"></div>`;
+    else h=`<b>${esc(x.ten)}</b><div class="hint">${esc(x.ma)} · quy cách ${esc(x.qc)} · ${esc(x.dvt)}</div>${[['dd','Đất Đỏ'],['mt','Miền Trung'],['chung','Chung']].map(([k,t])=>`<div class="qtCk"><label for="q_${k}">${t}</label><input id="q_${k}" inputmode="decimal" value="${String(x[k]).replace('.',',')}"></div>`).join('')}<div class="hint">Chung tự cộng khi đổi Đất Đỏ hoặc Miền Trung.</div>`;
+    const T={KH:moi?'Gán khách mới':'Sửa khách',SP:moi?'Thêm sản phẩm':'Sửa sản phẩm',GIA:moi?'Thêm mã giá':'Nhập giá mới',DM:moi?'Thêm mã định mức':'Sửa định mức'};
+    o().innerHTML=ve1(T[l],F.ve)+`<div class="card">${h}<div class="msg err" id="qLoi" role="alert" style="display:none"></div><button data-v="luu"${l==='DM'&&moi&&!x.ma?' class="hidden"':''}>${l==='DM'&&moi?'Thêm vào định mức':l==='GIA'?(q().chu?'Lưu vào giá chờ duyệt':'Gửi anh Thanh duyệt'):l==='DM'?'Lưu':nut}</button></div>`; capNhatForm();
   }
-  function capNhatForm(){ if(!F) return; if(F.l==='KH'){ if($('qTinh')){ const t=q().dm.tinh.find(y=>y.tinh===$('qTinh').value); $('qKv').textContent=t?'Khu vực '+t.kv:''; $('qChinh').classList.toggle('hidden',$('qLoai').value==='KHACH LE'); } const n=gonTen($('qTk').value); $('qTkH').textContent=n&&n!==$('qTk').value?'Sẽ lưu là: '+n:'Chữ hoa, không dấu. Ví dụ: NPP MAU 2'; } if($('qPt')){ const g=soVN($('qGia').value), p=F.x.gia&&g?Math.round((g/F.x.gia-1)*1000)/10:null; $('qPt').textContent=p===null?'':`${p>0?'Tăng':'Giảm'} ${String(Math.abs(p)).replace('.',',')}% so với giá đang áp dụng${Math.abs(p)>=30?'. Chênh lớn, kiểm tra lại số.':''}`; } }
+  /* thêm mã định mức: tìm mã, xem trước mức cảnh báo */
+  let henTim=0, luotTim=0, kqTim=[];
+  async function timDM(){ const t=$('qTim').value.trim(), l=++luotTim; if(t.replace(/\s/g,'').length<3){ $('qKq').innerHTML=''; return; } $('qKq').innerHTML='<div class="hint">Đang tìm...</div>';
+    try{ const a=await goi('getQTDs','DMTIM',t); if(l!==luotTim||!$('qKq')) return; kqTim=a; $('qKq').innerHTML=a.length?`<div class="qtMs">${a.map((x,i)=>`<button class="qtM" data-v="chonDM" data-i="${i}"><span><b>${esc(x.ten)}</b><small>${esc(x.ma)} · ${x.trong?`tồn ${so(x.ton)} ${x.dvt==='Mét'?'m':'cái'}`:'chưa có trong tồn kho'}${x.co.length?' · đã có định mức'+(x.dvt==='Mét'?' loại '+esc(x.co.map(so).join(', '))+' m':''):''}</small></span><i>›</i></button>`).join('')}</div>${a.length>=30?'<div class="hint">Còn nhiều mã khác, gõ thêm để thu hẹp.</div>':''}`:'<div class="hint">Không thấy mã nào. Kiểm tra lại mã trên Bravo.</div>'; }catch(e){ if(l===luotTim&&$('qKq')) $('qKq').innerHTML=`<div class="msg err" style="display:block">${esc(e.message||e)}</div>`; } }
+  function chonDM(x){ if(x.dvt==='Cái'&&x.co.length){ const y=(ds.DM||[]).find(z=>z.ma.toUpperCase()===x.ma.toUpperCase()); if(y) return moForm('DM',y,false,'DM'); } moForm('DM',x,true,'DM'); }
+  function xemDM(){ const x=F.x, v=i=>Number(slVN($(i).value))||0, qc=Number(tp($('qQc').value))||0, dd=v('q_dd'), mt=v('q_mt'), m=x.dvt==='Mét', dv=m?'m':'cái', a=[]; $('q_chung').placeholder=dd+mt?so(dd+mt):'Tự cộng'; if(dd&&qc&&(m||qc>1)) a.push(`${so(dd)} ${dv} là ${so(Math.round(dd/qc*10)/10)} ${m?'cây/cuộn':'thùng'}`);
+    if(dd){ const t=x.co.length?(x.dai.find(d=>d[0]===qc)||[0,0])[1]:x.ton, p=Math.floor(t/dd*100); a.push(`Tồn hiện có ${so(t)} ${dv}, bằng ${so(p)}% định mức: mức ${p<50?'Đỏ':p<100?'Vàng':'Đủ'}`); } $('qDmX').innerHTML=a.map(esc).join('<br>'); }
+  function capNhatForm(){ if(!F) return; if(F.l==='DM'&&F.moi){ if(F.x.ma) xemDM(); else if($('qTim')&&$('qTim').value!==F.tim){ F.tim=$('qTim').value; clearTimeout(henTim); henTim=setTimeout(()=>{ if(F&&$('qTim')) timDM(); },450); } return; }
+    if(F.l==='DM'){ const d=$('q_dd').value+'|'+$('q_mt').value; if(F.cu!==undefined&&F.cu!==d) $('q_chung').value=String((Number(slVN($('q_dd').value))||0)+(Number(slVN($('q_mt').value))||0)).replace('.',','); F.cu=d; return; } if(F.l==='KH'){ if($('qTinh')){ const t=q().dm.tinh.find(y=>y.tinh===$('qTinh').value); $('qKv').textContent=t?'Khu vực '+t.kv:''; $('qChinh').classList.toggle('hidden',$('qLoai').value==='KHACH LE'); } const n=gonTen($('qTk').value); $('qTkH').textContent=n&&n!==$('qTk').value?'Sẽ lưu là: '+n:'Chữ hoa, không dấu. Ví dụ: NPP MAU 2'; } if($('qPt')){ const g=soVN($('qGia').value), p=F.x.gia&&g?Math.round((g/F.x.gia-1)*1000)/10:null; $('qPt').textContent=p===null?'':`${p>0?'Tăng':'Giảm'} ${String(Math.abs(p)).replace('.',',')}% so với giá đang áp dụng${Math.abs(p)>=30?'. Chênh lớn, kiểm tra lại số.':''}`; } }
   const soVN=s=>{ s=String(s||'').replace(/[.\s](?=\d{3}(\D|$))/g,'').replace(',','.'); return Number(s)||0; }, tp=s=>String(s||'').trim().replace(',','.');
-  const gonTen=s=>kd(s).replace(/\s+/g,' ').trim().toUpperCase();   // đúng định dạng tên rút gọn đang dùng
+  const slVN=s=>{ s=String(s||'').trim(); if(!s) return ''; const t=s.replace(/[.\s](?=\d{3}(\D|$))/g,'').replace(',','.'); return isFinite(Number(t))?Number(t):s; }, gonTen=s=>kd(s).replace(/\s+/g,' ').trim().toUpperCase();   // đúng định dạng tên rút gọn đang dùng
   function loi(t){ const m=$('qLoi'); m.textContent=t; m.style.display='block'; m.scrollIntoView({block:'nearest'}); }
   async function luu(b){
     const {l,x,moi,ve:v2}=F, g=i=>$(i)?$(i).value.trim():''; let r; $('qLoi').style.display='none'; b.disabled=true; const chu=b.textContent; b.textContent='Đang lưu...';
@@ -3863,8 +3877,9 @@ const QT=(()=>{
         r=await goi('luuQT','KH',moi,o); }
       else if(l==='SP'){ const n=g('qNhom').split('|'); if(!n[2]) throw new Error('Chọn nhóm hàng.'); r=await goi('luuQT','SP',moi,{ma:g('qMa'),ten:g('qTen'),n1:n[0],n2:n[1],n3:n[2],tl:tp(g('qTl')),ds:$('qDs').checked?'':'NO'}); }
       else if(l==='GIA'){ if(!soVN(g('qGia'))) throw new Error('Nhập giá mới.'); r=await goi('luuGiaMoi',moi?[]:[{k:x.k,gia:soVN(g('qGia'))}],moi?{g:g('qG'),ten:g('qTen'),sz:g('qSz'),bar:g('qBar'),gia:soVN(g('qGia')),tl:tp(g('qTl'))}:null); if(r.loi.length) throw new Error(r.loi[0]); }
-      else { r=await goi('luuDinhMuc',[{k:x.k,dd:tp(g('q_dd')),mt:tp(g('q_mt')),chung:tp(g('q_chung'))}]); if(r.loi.length) throw new Error(r.loi[0]); if(!r.n) throw new Error('Chưa có gì thay đổi.'); S.dm=null; nhBo('getDinhMuc'); }
-      const t=l==='GIA'?(q().chu?'Đã lưu, bấm Duyệt để áp dụng.':'Đã gửi anh Thanh duyệt.'):l==='DM'?'Đã lưu định mức.':r.tt==='CHO'?`Đã gửi ${r.ten}, chờ anh Thanh duyệt.`:`Đã lưu ${r.ten}.`; F=null; if(l==='KH'||l==='SP') await sauNhanh(t,v2,d=>{ const ma=String(x.ma||'').toUpperCase(); if(r.tt==='XONG'){ boMa(d,l,ma); d.cho=d.cho.filter(y=>!(y.loai===l&&y.khoa===ma)); } else d.thieu[l==='KH'?'kh':'sp'].forEach(y=>{ if(y.ma===ma) y.cho=true; }); }); else if(l==='DM') await sauNhanh(t,v2,()=>{}); else await sau(t,v2); if(l==='KH'&&r.tt==='XONG') ttLamMoi().catch(()=>{});
+      else if(moi){ r=await goi('luuDinhMuc',[],{ma:x.ma,nhom:g('qNh'),qc:tp(g('qQc')),kg:tp(g('qKg')),dd:slVN(g('q_dd')),mt:slVN(g('q_mt')),chung:slVN(g('q_chung'))}); S.dm=null; nhBo('getDinhMuc'); }
+      else { r=await goi('luuDinhMuc',[{k:x.k,dd:slVN(g('q_dd')),mt:slVN(g('q_mt')),chung:slVN(g('q_chung'))}]); if(r.loi.length) throw new Error(r.loi[0]); if(!r.n) throw new Error('Chưa có gì thay đổi.'); S.dm=null; nhBo('getDinhMuc'); }
+      const t=l==='GIA'?(q().chu?'Đã lưu, bấm Duyệt để áp dụng.':'Đã gửi anh Thanh duyệt.'):l==='DM'?(moi?`Đã thêm ${r.ten} vào định mức.`:'Đã lưu định mức.'):r.tt==='CHO'?`Đã gửi ${r.ten}, chờ anh Thanh duyệt.`:`Đã lưu ${r.ten}.`; F=null; if(l==='KH'||l==='SP') await sauNhanh(t,v2,d=>{ const ma=String(x.ma||'').toUpperCase(); if(r.tt==='XONG'){ boMa(d,l,ma); d.cho=d.cho.filter(y=>!(y.loai===l&&y.khoa===ma)); } else d.thieu[l==='KH'?'kh':'sp'].forEach(y=>{ if(y.ma===ma) y.cho=true; }); }); else if(l==='DM') await sauNhanh(t,v2,()=>{}); else await sau(t,v2); if(l==='KH'&&r.tt==='XONG') ttLamMoi().catch(()=>{});
     }catch(e){ if($('qLoi')){ loi(e.message||e); b.disabled=false; b.textContent=chu; } }
   }
   /* trần CK, VAT */
@@ -3894,7 +3909,7 @@ const QT=(()=>{
     g.addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; if(b.dataset.m!==undefined) return b.dataset.m===''&&!q()?mo():di(b.dataset.m); const v=b.dataset.v, i=Number(b.dataset.i); if(!v) return;
       try{
         if(v==='gan') moForm(b.dataset.l,q().thieu[b.dataset.l==='KH'?'kh':'sp'][i],true,'M'+b.dataset.l);
-        else if(v==='them') moForm(man,{},true,man); else if(v==='sua'){ if(man!=='DM'||q().chu) moForm(man,ds[man][i],false,man); } else if(v==='nua'){ them+=HET*2; veDong(); } else if(v==='luu') await luu(b);
+        else if(v==='them') moForm(man,{},true,man); else if(v==='chonDM') chonDM(kqTim[i]); else if(v==='doiDM') moForm('DM',{},true,'DM'); else if(v==='sua'){ if(man!=='DM'||q().chu) moForm(man,ds[man][i],false,man); } else if(v==='nua'){ them+=HET*2; veDong(); } else if(v==='luu') await luu(b);
         else if(v==='dungKH'){ const k=F.x.giong; F.x={...F.x,loai:k.loai,tk:k.tk,tinh:k.tinh,nvkd:k.nvkd,sale:k.sale}; veForm(); } else if(v==='dungPL'){ const p=F.x.pl; F.x={...F.x,loai:$('qLoai').value||(p.loai==='NPP'?'NPP':''),tk:$('qTk').value,tinh:p.tinh,nvkd:p.nvkd,sale:$('qSale').value}; veForm(); }
         else if(v==='boGia'){ b.disabled=true; await goi('luuGiaMoi',[{k:F.x.k,gia:''}],null); await sau('Đã bỏ giá mới.','GIA'); }
         else if(v==='duyetGia'){ if(!await tbHoi(`Áp dụng ${q().gia.n} giá mới cho cả đội ngay bây giờ?`,'Áp dụng')) return; b.disabled=true; const n=await call('duyetGia',S.user.ten,S.pin,q().gia.dau); await sauNhanh(`Đã áp dụng ${n} giá mới.`,'GIA',d=>{ d.gia={n:0,ds:[],dau:''}; }); }
